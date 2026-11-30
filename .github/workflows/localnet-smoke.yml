@@ -89,8 +89,8 @@ jobs:
           echo "${memory}" | grep -F '/splice 3221225472' >/dev/null
           echo "${memory}" | grep -F '/postgres 2147483648' >/dev/null
           # Not grep -q: exiting on the first match SIGPIPEs docker logs and fails under pipefail.
-          docker logs canton 2>&1 | grep -F 'Picked up _JAVA_OPTIONS' | grep -F '-Xmx2560m' >/dev/null
-          docker logs splice 2>&1 | grep -F 'Picked up _JAVA_OPTIONS' | grep -F '-Xmx2560m' >/dev/null
+          docker logs canton 2>&1 | grep -F 'Picked up _JAVA_OPTIONS' | grep -F -- '-Xmx2560m' >/dev/null
+          docker logs splice 2>&1 | grep -F 'Picked up _JAVA_OPTIONS' | grep -F -- '-Xmx2560m' >/dev/null
           echo "LocalNet memory caps and JVM heap limits are active."
 
       # Prefer a real step with clear failure when LocalNet / Docker is not ready.

@@ -414,7 +414,10 @@ describe('localnet-cloud compose resource constraints', (): void => {
     const localnet = resolve(quickstart, 'docker/modules/localnet');
     mkdirSync(localnet, { recursive: true });
     writeFileSync(resolve(localnet, 'compose.yaml'), 'services: {}\n');
-    writeFileSync(resolve(localnet, 'resource-constraints.yaml'), 'services:\n  canton:\n    mem_limit: 4g\n');
+    writeFileSync(
+      resolve(localnet, 'resource-constraints.yaml'),
+      'services:\n  canton:\n    mem_limit: 4g\n'
+    );
     if (options.keycloak) {
       const keycloak = resolve(quickstart, 'docker/modules/keycloak');
       mkdirSync(keycloak, { recursive: true });
@@ -424,7 +427,10 @@ describe('localnet-cloud compose resource constraints', (): void => {
         'services:\n  keycloak:\n    mem_limit: 1g\n'
       );
     }
-    writeFileSync(resolve(quickstart, '.env.local'), `AUTH_MODE=${options.keycloak ? 'oauth2' : 'shared-secret'}\n`);
+    writeFileSync(
+      resolve(quickstart, '.env.local'),
+      `AUTH_MODE=${options.keycloak ? 'oauth2' : 'shared-secret'}\n`
+    );
     return quickstart;
   }
 
@@ -460,7 +466,9 @@ describe('localnet-cloud compose resource constraints', (): void => {
     writeFileSync(override, 'services: {}\n');
     try {
       const quickstart = createQuickstartWithConstraints(root, {});
-      const { command } = runComposeTest(quickstart, { CANTON_LOCALNET_COMPOSE_OVERRIDE: override });
+      const { command } = runComposeTest(quickstart, {
+        CANTON_LOCALNET_COMPOSE_OVERRIDE: override,
+      });
       const overrideIndex = command.indexOf(`-f "${override}"`);
       const upIndex = command.indexOf('up -d');
       expect(overrideIndex).toBeGreaterThan(-1);
@@ -477,7 +485,9 @@ describe('localnet-cloud compose resource constraints', (): void => {
       const { command } = runComposeTest(quickstart, {});
       expect(command).toContain('-f "${MODULES_DIR}/keycloak/resource-constraints.yaml"');
       const sharedSecretRoot = mkdtempSync(resolve(tmpdir(), 'canton-localnet-compose-'));
-      const sharedQuickstart = createQuickstartWithConstraints(sharedSecretRoot, { keycloak: true });
+      const sharedQuickstart = createQuickstartWithConstraints(sharedSecretRoot, {
+        keycloak: true,
+      });
       writeFileSync(resolve(sharedQuickstart, '.env.local'), 'AUTH_MODE=shared-secret\n');
       const shared = runComposeTest(sharedQuickstart, {});
       expect(shared.command).not.toContain('keycloak/resource-constraints.yaml');
