@@ -11,8 +11,12 @@ HOSTS_ENTRY="127.0.0.1 scan.localhost sv.localhost wallet.localhost"
 CURL_CONNECT_TIMEOUT=2
 CURL_MAX_TIME=5
 LOCALNET_SPLICE_VERSION="${CANTON_LOCALNET_SPLICE_VERSION:-}"
-LOCALNET_SCRIBE_VERSION="${CANTON_LOCALNET_SCRIBE_VERSION:-}"
+LOCALNET_PQS_VERSION="${CANTON_LOCALNET_PQS_VERSION:-${CANTON_LOCALNET_SCRIBE_VERSION:-}}"
 LOCALNET_PROTOCOL_VERSION="${CANTON_LOCALNET_PROTOCOL_VERSION:-}"
+LOCALNET_MODULE_SOURCE="${CANTON_LOCALNET_MODULE_SOURCE:-splice}"
+SPLICE_REPO_URL="${CANTON_LOCALNET_SPLICE_REPO:-https://github.com/canton-network/splice.git}"
+SPLICE_MODULE_MARKER=".canton-dev-tools-splice-version"
+KEYCLOAK_NGINX_VERSION="1.27.0"
 VALIDATOR_READY_ATTEMPTS="${CANTON_LOCALNET_VALIDATOR_READY_ATTEMPTS:-90}"
 SCAN_READY_ATTEMPTS="${CANTON_LOCALNET_SCAN_READY_ATTEMPTS:-90}"
 SPLICE_CONFIG_PENDING_KEY="CANTON_NODE_SDK_SPLICE_CONFIG_PENDING"
@@ -192,6 +196,9 @@ EOF
   set +e
   (
     cd "${QUICKSTART_DIR}"
+    if [[ -n "${LOCALNET_PROTOCOL_VERSION}" ]]; then
+      export CANTON_PROTOCOL_VERSION="${LOCALNET_PROTOCOL_VERSION}"
+    fi
     MODULES_DIR="${QUICKSTART_DIR}/docker/modules" \
       LOCALNET_DIR="${QUICKSTART_DIR}/docker/modules/localnet" \
       IMAGE_TAG="${quickstart_image_tag}" \
@@ -447,6 +454,108 @@ EOF
   chmod +x "${healthcheck}"
 }
 
+localnet_module_dir() {
+  printf '%s/docker/modules/localnet' "${QUICKSTART_DIR}"
+}
+
+splice_localnet_module_version() {
+  local marker=""
+
+  marker="$(localnet_module_dir)/${SPLICE_MODULE_MARKER}"
+  if [[ -f "${marker}" ]]; then
+    tr -d '[:space:]' <"${marker}"
+  fi
+}
+
+localnet_module_from_splice() {
+  [[ -n "$(splice_localnet_module_version)" ]]
+}
+
+# cn-quickstart's LocalNet module lags Splice releases, and Splice rejects configs written for an
+# older release at startup. Replace it with the LocalNet module Splice ships at the same tag as the
+# images, keeping cn-quickstart's Keycloak module and env wiring around it.
+ensure_splice_localnet_module() {
+  local module_dir=""
+  local tmp=""
+
+  case "${LOCALNET_MODULE_SOURCE}" in
+    splice) ;;
+    quickstart)
+      log "Using cn-quickstart's own LocalNet module (CANTON_LOCALNET_MODULE_SOURCE=quickstart)."
+      return
+      ;;
+    *)
+      log "Unsupported CANTON_LOCALNET_MODULE_SOURCE: ${LOCALNET_MODULE_SOURCE} (expected splice or quickstart)."
+      exit 1
+      ;;
+  esac
+
+  if [[ -z "${LOCALNET_SPLICE_VERSION}" ]]; then
+    log "CANTON_LOCALNET_SPLICE_VERSION is not set; keeping cn-quickstart's LocalNet module."
+    return
+  fi
+
+  if [[ "$(splice_localnet_module_version)" == "${LOCALNET_SPLICE_VERSION}" ]]; then
+    return
+  fi
+
+  require_command git
+  module_dir="$(localnet_module_dir)"
+  tmp="$(mktemp -d "${QUICKSTART_DIR}/.splice-localnet.XXXXXX")"
+
+  log "Fetching the Splice ${LOCALNET_SPLICE_VERSION} LocalNet module from ${SPLICE_REPO_URL}..."
+  if ! git clone -q --filter=blob:none --no-checkout --depth 1 --branch "${LOCALNET_SPLICE_VERSION}" \
+    "${SPLICE_REPO_URL}" "${tmp}/splice" \
+    || ! git -C "${tmp}/splice" sparse-checkout set --no-cone '/cluster/compose/localnet/' \
+    || ! git -C "${tmp}/splice" checkout -q; then
+    rm -rf "${tmp}"
+    log "Failed to fetch Splice ${LOCALNET_SPLICE_VERSION} from ${SPLICE_REPO_URL}."
+    exit 1
+  fi
+
+  if [[ ! -f "${tmp}/splice/cluster/compose/localnet/compose.yaml" ]]; then
+    rm -rf "${tmp}"
+    log "Splice ${LOCALNET_SPLICE_VERSION} does not contain cluster/compose/localnet/compose.yaml."
+    exit 1
+  fi
+
+  rm -rf "${module_dir}"
+  mv "${tmp}/splice/cluster/compose/localnet" "${module_dir}"
+  printf '%s\n' "${LOCALNET_SPLICE_VERSION}" >"${module_dir}/${SPLICE_MODULE_MARKER}"
+  rm -rf "${tmp}"
+  log "Installed the Splice ${LOCALNET_SPLICE_VERSION} LocalNet module at ${module_dir}."
+}
+
+# Adapts cn-quickstart's Keycloak overlay to the Splice LocalNet module.
+patch_quickstart_keycloak_for_splice_module() {
+  local keycloak_dir="${QUICKSTART_DIR}/docker/modules/keycloak"
+  local app=""
+  local conf=""
+
+  if [[ ! -d "${keycloak_dir}" ]]; then
+    return
+  fi
+
+  # Splice pins NGINX_VERSION to an nginx-unprivileged digest, which the official nginx image used
+  # by nginx-keycloak cannot resolve.
+  if [[ -f "${keycloak_dir}/compose.yaml" ]]; then
+    KEYCLOAK_NGINX_VERSION="${KEYCLOAK_NGINX_VERSION}" perl -pi -e '
+      my $version = $ENV{"KEYCLOAK_NGINX_VERSION"};
+      s/"nginx:\$\{NGINX_VERSION\}"/"nginx:\${KEYCLOAK_NGINX_VERSION:-$version}"/;
+    ' "${keycloak_dir}/compose.yaml"
+  fi
+
+  # Splice 0.10+ requires an explicit participant admin API auth config; Keycloak's override of
+  # app-auth.conf would otherwise drop the one Splice's module sets.
+  for app in app-provider app-user; do
+    conf="${keycloak_dir}/conf/splice/${app}.conf"
+    if [[ -f "${conf}" ]] && ! grep -q 'admin-api.auth-config' "${conf}"; then
+      printf '\ncanton.validator-apps.%s-validator_backend.participant-client.admin-api.auth-config.type = "none"\n' \
+        "${app}" >>"${conf}"
+    fi
+  done
+}
+
 configure_quickstart_localnet() {
   local env_file=""
   local canton_conf="${QUICKSTART_DIR}/docker/modules/localnet/conf/canton/app.conf"
@@ -461,8 +570,8 @@ configure_quickstart_localnet() {
     if [[ -n "${LOCALNET_SPLICE_VERSION}" ]]; then
       set_quickstart_env_value "${env_file}" "SPLICE_VERSION" "${LOCALNET_SPLICE_VERSION}"
     fi
-    if [[ -n "${LOCALNET_SCRIBE_VERSION}" ]]; then
-      set_quickstart_env_value "${env_file}" "SCRIBE_VERSION" "${LOCALNET_SCRIBE_VERSION}"
+    if [[ -n "${LOCALNET_PQS_VERSION}" ]]; then
+      set_quickstart_env_value "${env_file}" "PQS_VERSION" "${LOCALNET_PQS_VERSION}"
     fi
     if [[ -n "${CANTON_LOCALNET_DAML_RUNTIME_VERSION:-}" ]]; then
       set_quickstart_env_value "${env_file}" "DAML_RUNTIME_VERSION" "${CANTON_LOCALNET_DAML_RUNTIME_VERSION}"
@@ -487,6 +596,19 @@ canton.scan-apps.scan-app.enable-forced-acs-snapshots = true
 EOF
     set_quickstart_env_value "${QUICKSTART_DIR}/.env.local" "${SPLICE_CONFIG_PENDING_KEY}" "true"
     SPLICE_CONFIG_CHANGED="true"
+  fi
+
+  if localnet_module_from_splice; then
+    # Splice's module passes CANTON_PROTOCOL_VERSION to the SV app, which bootstraps the synchronizer.
+    if [[ -n "${LOCALNET_PROTOCOL_VERSION}" ]]; then
+      set_quickstart_env_value "${QUICKSTART_DIR}/.env.local" "CANTON_PROTOCOL_VERSION" "${LOCALNET_PROTOCOL_VERSION}"
+    fi
+    # Only stable protocol versions are pinned; an empty value keeps alpha versions disabled.
+    if [[ -z "$(quickstart_env_value "ALPHA_PROTOCOL_VERSION_ENV")" ]]; then
+      set_quickstart_env_value "${QUICKSTART_DIR}/.env.local" "ALPHA_PROTOCOL_VERSION_ENV" ""
+    fi
+    patch_quickstart_keycloak_for_splice_module
+    return
   fi
 
   if [[ -n "${LOCALNET_PROTOCOL_VERSION}" ]]; then
@@ -625,6 +747,7 @@ quickstart_setup() {
     exit 1
   fi
 
+  ensure_splice_localnet_module
   configure_quickstart_localnet
 
   if quickstart_infra_only_enabled; then
@@ -1101,6 +1224,8 @@ Environment:
   CANTON_LOCALNET_INFRA_ONLY=true|false       Start only LocalNet + Keycloak infrastructure
   CANTON_LOCALNET_AUTH_MODE=oauth2|shared-secret
   CANTON_LOCALNET_QUICKSTART_DIR=<path>       Use an existing cn-quickstart/quickstart directory
+  CANTON_LOCALNET_MODULE_SOURCE=splice|quickstart
+                                              LocalNet compose module source (default: splice)
 USAGE
 }
 

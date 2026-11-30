@@ -1,6 +1,6 @@
 {
   "name": "@fairmint/canton-dev-tools",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Shared LocalNet CLI, DAML package tooling, and Canton integration-test helpers for Fairmint",
   "keywords": [
     "canton",
@@ -20,10 +20,10 @@
   "license": "MIT",
   "author": "Fairmint",
   "config": {
-    "localnet_protocol_version": "35",
-    "localnet_quickstart_ref": "2f4edfc17621a7dfb6d44357050c22f4b3914c89",
-    "localnet_scribe_version": "0.6.14",
-    "localnet_splice_version": "0.6.14"
+    "localnet_pqs_version": "3.7.4",
+    "localnet_protocol_version": "37",
+    "localnet_quickstart_ref": "2cf01ceff42ce32d26c692170e3253a2bfd48f12",
+    "localnet_splice_version": "0.10.3"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -42,6 +42,10 @@
     "./daml": {
       "types": "./dist/daml/index.d.ts",
       "default": "./dist/daml/index.js"
+    },
+    "./localnet": {
+      "types": "./dist/localnet/index.d.ts",
+      "default": "./dist/localnet/index.js"
     }
   },
   "files": [
@@ -62,6 +66,7 @@
     "lint:fix": "eslint . --fix --max-warnings=0",
     "localnet": "bash ./bin/canton-dev-tools",
     "localnet:diagnostics": "npm run -s localnet -- diagnostics",
+    "localnet:pins": "npm run -s localnet -- pins",
     "localnet:readiness": "npm run -s localnet -- readiness",
     "localnet:start": "npm run -s localnet -- start",
     "localnet:teardown": "npm run -s localnet -- teardown",

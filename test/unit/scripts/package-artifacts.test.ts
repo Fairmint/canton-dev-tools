@@ -66,9 +66,10 @@ describe('package artifact policy', (): void => {
     const checker = readFileSync(resolve(REPO_ROOT, 'scripts/check-package-artifacts.ts'), 'utf8');
     expect(checker).toContain("packagePath === 'fixtures'");
     expect(checker).toContain("packagePath.startsWith('fixtures/')");
-    expect(checker).toContain('DEFAULT_SCRIBE_VERSION');
+    expect(checker).toContain('DEFAULT_PQS_VERSION');
     expect(checker).toContain('DEFAULT_PROTOCOL_VERSION');
     expect(checker).toContain('dist/cli.js');
+    expect(checker).toContain('dist/localnet/index.js');
     expect(checker).toContain('scripts/install-dpm-sdks.sh');
   });
 });
