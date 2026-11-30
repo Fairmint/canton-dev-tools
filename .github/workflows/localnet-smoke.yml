@@ -66,6 +66,19 @@ jobs:
         id: localnet-readiness
         run: npm run localnet:readiness
 
+      - name: Running versions match the pins
+        run: |
+          set -euo pipefail
+          npm run -s localnet:pins
+          expected="$(npm run -s localnet:pins -- --json | jq -r .spliceVersion)"
+          actual="$(curl -fsS http://scan.localhost:4000/api/scan/version | jq -r .version)"
+          echo "Scan reports Splice ${actual}; pinned ${expected}"
+          test "${actual}" = "${expected}"
+          protocol="$(npm run -s localnet:pins -- --json | jq -r .protocolVersion)"
+          # Not grep -q: exiting on the first match SIGPIPEs docker logs and fails under pipefail.
+          docker logs canton 2>&1 | grep -F "protocol version = ${protocol}" >/dev/null
+          echo "Synchronizer runs protocol version ${protocol}"
+
       # Prefer a real step with clear failure when LocalNet / Docker is not ready.
       # Do NOT invent a Fairmint token — uses fixtures/splice-test-token-v2 (CIP-112 capable).
       - name: CIP-56 / CIP-112 transfer smoke (Splice TestTokenV2)

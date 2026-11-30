@@ -9,7 +9,7 @@ This package owns the versioned LocalNet lifecycle (start, readiness, diagnostic
 Canonical documentation lives in this repository:
 
 - [LocalNet](#localnet) — CLI, prerequisites, consumer setup, and ready endpoints
-- [COMPATIBILITY.md](./COMPATIBILITY.md) — pinned Quickstart / Splice / scribe / protocol versions and auth defaults
+- [COMPATIBILITY.md](./COMPATIBILITY.md) — pinned Quickstart / Splice / PQS / protocol versions and auth defaults
 - [DAML package CLI](#daml-package-cli) — multi-package build, DAR policy, and Splice DAR sync
 - [TypeScript helpers](#typescript-helpers) — `@fairmint/canton-dev-tools/testing`
 
@@ -37,6 +37,12 @@ This package owns the shared Canton LocalNet lifecycle. The CLI wraps [Canton Ne
 
 In npm consumer packages the CLI fetches [cn-quickstart](https://github.com/digital-asset/cn-quickstart) at the pinned ref into `~/.cache/fairmint/canton-localnet` (override with `CANTON_LOCALNET_CACHE_DIR` / `CANTON_LOCALNET_QUICKSTART_DIR`). In a git checkout with `libs/cn-quickstart`, submodule init is used instead.
 
+`start` then replaces cn-quickstart's `docker/modules/localnet` with the LocalNet compose module
+Splice ships at the pinned Splice tag (`cluster/compose/localnet` in
+[canton-network/splice](https://github.com/canton-network/splice)), so the compose config always
+matches the images. See [COMPATIBILITY.md](./COMPATIBILITY.md#localnet-compose-module) for why and
+how to opt out.
+
 ### CLI
 
 ```bash
@@ -44,6 +50,7 @@ npx canton-dev-tools start
 npx canton-dev-tools readiness
 npx canton-dev-tools diagnostics
 npx canton-dev-tools teardown
+npx canton-dev-tools pins          # CANTON_LOCALNET_*=... lines; --json for JSON
 ```
 
 Auth defaults to **oauth2** (Keycloak). Consumer CI that signs HS256 JWTs should set `CANTON_LOCALNET_AUTH_MODE=shared-secret` (see [COMPATIBILITY.md](./COMPATIBILITY.md)).
@@ -74,6 +81,29 @@ Expose `localnet:*` scripts that delegate to the binary. Shared-secret auth is t
 ```
 
 Prefer Dev Tools pin defaults; only set `CANTON_LOCALNET_*` overrides for intentional experiments.
+
+### Read the pins instead of duplicating them
+
+Consumers that need the Splice version, protocol version, or cn-quickstart ref (for cache keys,
+DAR fetches, logs, or a matching `libs/splice` checkout) should read them from this package rather
+than keep their own copy:
+
+```bash
+# GitHub Actions: export the pins dev-tools will use for this job
+npx canton-dev-tools pins >> "$GITHUB_ENV"
+
+# Single value
+npx canton-dev-tools pins --json | jq -r .spliceVersion
+```
+
+```ts
+import { LOCALNET_PINS, localnetPinsToEnv } from '@fairmint/canton-dev-tools/localnet';
+
+LOCALNET_PINS.spliceVersion; // e.g. "0.10.3"
+```
+
+`pins` reports the effective values, so caller `CANTON_LOCALNET_*` overrides are reflected.
+`@fairmint/canton-dev-tools/localnet` has no peer dependencies.
 
 ### Ready endpoints
 
@@ -300,8 +330,11 @@ prefix selects **all** managed packages for the policy check.
 
 ### `sync-splice-dars` config
 
-By default, sync uses the packaged pin at `config/default-splice-dars.json` (MainNet Splice
+By default, sync uses the packaged pin at `config/default-splice-dars.json` (Splice
 **0.6.14** / commit `398919a5b13479877fd61587003ba7a4ba00091b`, token-standard + amulet DARs).
+This codegen DAR pin is independent of the LocalNet runtime pins in
+[COMPATIBILITY.md](./COMPATIBILITY.md) and is bumped separately because it changes consumers'
+generated code.
 Optional overrides, in order:
 
 1. `--config <path>`
