@@ -11,23 +11,75 @@ defaults while preserving caller environment overrides.
 
 | Pin                     | Config key                  | Current value                              |
 | ----------------------- | --------------------------- | ------------------------------------------ |
-| cn-quickstart git ref   | `localnet_quickstart_ref`   | `2f4edfc17621a7dfb6d44357050c22f4b3914c89` |
-| Splice image tag        | `localnet_splice_version`   | `0.6.14`                                   |
-| Scribe image tag        | `localnet_scribe_version`   | `0.6.14`                                   |
-| Canton protocol version | `localnet_protocol_version` | `35`                                       |
+| cn-quickstart git ref   | `localnet_quickstart_ref`   | `2cf01ceff42ce32d26c692170e3253a2bfd48f12` |
+| Splice release          | `localnet_splice_version`   | `0.10.3`                                   |
+| PQS image tag           | `localnet_pqs_version`      | `3.7.4`                                    |
+| Canton protocol version | `localnet_protocol_version` | `37`                                       |
 
-## Why both quickstart ref and Splice version?
+These target Canton Network MainNet from mid-December 2026: Splice `0.10.3` (bundles Canton
+`3.7.4`; MainNet rollout scheduled for 2026-12-07) and protocol version `37` (adopted at the
+network upgrade scheduled for 2026-12-12). PQS `3.7.4` is the Participant Query Store release for
+Canton `3.7.4`. Splice `0.10.4` is released but not yet on MainNet; it removes Scan endpoints
+MainNet still serves and adds a Scan migration that cannot be downgraded, so bump to it when
+MainNet does.
 
-They are **not redundant** — each owns a different layer:
+## Reading the pins from a consumer
 
-| Pin                                                   | Owns                                                                            | Why it is separate                                                                                                                                           |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `localnet_quickstart_ref`                             | CN Quickstart **compose / scripts / Daml runtime wiring** (git tree)            | Locks how LocalNet is brought up (ports, modules, Keycloak, `.env` defaults).                                                                                |
-| `localnet_splice_version` / `localnet_scribe_version` | **Container image tags** written into Quickstart `.env` via `CANTON_LOCALNET_*` | Lets us run MainNet-aligned Splice/Scribe images on an older, known-good Quickstart tree without waiting for a Quickstart bump that already embeds that tag. |
+Do not copy these values into consumer repos. Read them from the installed package instead:
 
-Quickstart's checked-in `.env` may still say `SPLICE_VERSION=0.6.11` at the pinned ref; our CLI **overrides** that with `localnet_splice_version`. Same pattern as `@fairmint/canton-assets` LocalNet docs (same Quickstart ref + MainNet Splice `0.6.14`).
+- CLI: `npx canton-dev-tools pins` prints `CANTON_LOCALNET_*=<value>` lines (append to
+  `$GITHUB_ENV`, or `source` them); `npx canton-dev-tools pins --json` prints
+  `{"quickstartRef","spliceVersion","pqsVersion","protocolVersion"}`.
+- TypeScript: `import { LOCALNET_PINS } from '@fairmint/canton-dev-tools/localnet'`.
 
-Do not derive one from the other in this package: consumers may need to advance images before compose, or pin compose while validating a new image.
+`pins` reports effective values, so it reflects any `CANTON_LOCALNET_*` override the caller set.
+
+## What each pin owns
+
+| Pin                         | Owns                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `localnet_quickstart_ref`   | cn-quickstart tree: Keycloak module, `.env` defaults, Makefile, and the app modules used by full starts.    |
+| `localnet_splice_version`   | `canton` / `splice-app` / web UI image tags **and** the Splice LocalNet compose module (same git tag).      |
+| `localnet_pqs_version`      | `PQS_VERSION` written into cn-quickstart's `.env` (PQS only runs in full, non-infra-only starts).           |
+| `localnet_protocol_version` | `CANTON_PROTOCOL_VERSION` passed to the SV app, which bootstraps the LocalNet synchronizer at that version. |
+
+cn-quickstart's checked-in `.env` may still say an older `SPLICE_VERSION` (`0.9.4` at the pinned
+ref); the CLI **overrides** it with `localnet_splice_version`.
+
+## LocalNet compose module
+
+cn-quickstart's `docker/modules/localnet` is a copy of Splice's `cluster/compose/localnet` and
+lags Splice releases. Splice validates its config strictly at startup, so a module written for an
+older release fails on newer images (on `0.10.x`, for example, `participant-client.admin-api`
+must use `client-config` / `auth-config` and the SV app requires `onboarding-snapshots.directory`).
+
+`start` therefore installs Splice's own module for the pinned Splice tag:
+
+1. Sparse-fetches `cluster/compose/localnet` from `CANTON_LOCALNET_SPLICE_REPO`
+   (default `https://github.com/canton-network/splice.git`) at tag `localnet_splice_version`.
+2. Replaces `<quickstart>/docker/modules/localnet` with it and records the version in
+   `.canton-dev-tools-splice-version` (re-fetched only when the Splice version changes).
+3. Adapts cn-quickstart's Keycloak overlay: adds the participant admin API `auth-config` the
+   Splice validator config requires, and pins `nginx-keycloak` to `nginx:1.27.0` (Splice pins
+   `NGINX_VERSION` to an `nginx-unprivileged` digest).
+
+Set `CANTON_LOCALNET_MODULE_SOURCE=quickstart` to keep cn-quickstart's own module (for example,
+when pinning an older Splice release that cn-quickstart's module still supports). This must be set
+on the first start of a checkout: once the Splice module is installed, `start` fails with
+`CANTON_LOCALNET_MODULE_SOURCE=quickstart` rather than mixing modules, so point
+`CANTON_LOCALNET_CACHE_DIR` at an empty directory to switch.
+
+## Upgrading an existing LocalNet
+
+Data from a LocalNet started on another Splice release is not reusable, and Splice `0.10.x`
+moves Postgres to 18 (different data directory layout). Before the first start on new pins:
+
+```bash
+npx canton-dev-tools teardown
+docker volume rm localnet_postgres localnet_domain-upgrade-dump
+```
+
+CI runners start from a clean Docker state and need no action.
 
 ## Auth mode
 
@@ -45,8 +97,10 @@ These remain supported for one-off local experiments:
 
 - `CANTON_LOCALNET_QUICKSTART_REF`
 - `CANTON_LOCALNET_SPLICE_VERSION`
-- `CANTON_LOCALNET_SCRIBE_VERSION`
+- `CANTON_LOCALNET_PQS_VERSION` (`CANTON_LOCALNET_SCRIBE_VERSION` is accepted as a deprecated alias)
 - `CANTON_LOCALNET_PROTOCOL_VERSION`
+- `CANTON_LOCALNET_MODULE_SOURCE` (`splice` or `quickstart`)
+- `CANTON_LOCALNET_SPLICE_REPO`
 - `CANTON_LOCALNET_QUICKSTART_DIR`
 - `CANTON_LOCALNET_CACHE_DIR`
 - `CANTON_LOCALNET_AUTH_MODE`

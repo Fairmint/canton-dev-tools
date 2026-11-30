@@ -22,10 +22,10 @@ DAML_CLI="${PACKAGE_ROOT}/dist/cli.js"
 INSTALL_DPM_SCRIPT="${PACKAGE_ROOT}/scripts/install-dpm-sdks.sh"
 DEFAULT_QUICKSTART_REPO="https://github.com/digital-asset/cn-quickstart.git"
 # Keep in sync with package.json#config (enforced by scripts/check-package-artifacts.ts).
-DEFAULT_QUICKSTART_REF="2f4edfc17621a7dfb6d44357050c22f4b3914c89"
-DEFAULT_SPLICE_VERSION="0.6.14"
-DEFAULT_SCRIBE_VERSION="0.6.14"
-DEFAULT_PROTOCOL_VERSION="35"
+DEFAULT_QUICKSTART_REF="2cf01ceff42ce32d26c692170e3253a2bfd48f12"
+DEFAULT_SPLICE_VERSION="0.10.3"
+DEFAULT_PQS_VERSION="3.7.4"
+DEFAULT_PROTOCOL_VERSION="37"
 
 log() {
   printf '[canton-dev-tools] %s\n' "$*"
@@ -40,6 +40,7 @@ LocalNet commands:
   readiness     Run endpoint readiness checks
   diagnostics   Show LocalNet diagnostic logs
   teardown      Stop LocalNet services
+  pins [--json] Print the effective LocalNet pins (KEY=VALUE lines, or JSON)
 
 DAML package commands (from a multi-package repo root):
   prepare-build
@@ -68,8 +69,11 @@ Environment:
   CANTON_LOCALNET_CACHE_DIR          Cache root for fetched cn-quickstart assets
   CANTON_LOCALNET_QUICKSTART_REF     cn-quickstart git ref (defaults to this package pin)
   CANTON_LOCALNET_SPLICE_VERSION     Splice image tag (defaults to this package pin)
-  CANTON_LOCALNET_SCRIBE_VERSION     Scribe image tag (defaults to this package pin)
+  CANTON_LOCALNET_PQS_VERSION        PQS image tag (defaults to this package pin)
+  CANTON_LOCALNET_SCRIBE_VERSION     Deprecated alias for CANTON_LOCALNET_PQS_VERSION
   CANTON_LOCALNET_PROTOCOL_VERSION   Canton protocol version (defaults to this package pin)
+  CANTON_LOCALNET_MODULE_SOURCE      splice (default: Splice's LocalNet compose module) or quickstart
+  CANTON_LOCALNET_SPLICE_REPO        Git repo for the Splice LocalNet module (default canton-network/splice)
   CANTON_LOCALNET_AUTH_MODE          oauth2 (package default) or shared-secret
   CANTON_LOCALNET_INFRA_ONLY         Defaults to true for this package binary
   SPLICE_REF / SPLICE_REPO           Overrides for sync-splice-dars
@@ -126,6 +130,39 @@ default_splice_version() {
   fi
 
   printf '%s' "${DEFAULT_SPLICE_VERSION}"
+}
+
+effective_splice_version() {
+  printf '%s' "${CANTON_LOCALNET_SPLICE_VERSION:-$(default_splice_version)}"
+}
+
+effective_pqs_version() {
+  printf '%s' "${CANTON_LOCALNET_PQS_VERSION:-${CANTON_LOCALNET_SCRIBE_VERSION:-${DEFAULT_PQS_VERSION}}}"
+}
+
+effective_protocol_version() {
+  printf '%s' "${CANTON_LOCALNET_PROTOCOL_VERSION:-${DEFAULT_PROTOCOL_VERSION}}"
+}
+
+print_pins() {
+  local format="${1:-}"
+
+  case "${format}" in
+    "")
+      printf 'CANTON_LOCALNET_QUICKSTART_REF=%s\n' "$(quickstart_ref)"
+      printf 'CANTON_LOCALNET_SPLICE_VERSION=%s\n' "$(effective_splice_version)"
+      printf 'CANTON_LOCALNET_PQS_VERSION=%s\n' "$(effective_pqs_version)"
+      printf 'CANTON_LOCALNET_PROTOCOL_VERSION=%s\n' "$(effective_protocol_version)"
+      ;;
+    --json)
+      printf '{"quickstartRef":"%s","spliceVersion":"%s","pqsVersion":"%s","protocolVersion":"%s"}\n' \
+        "$(quickstart_ref)" "$(effective_splice_version)" "$(effective_pqs_version)" "$(effective_protocol_version)"
+      ;;
+    *)
+      log "Unknown pins option: ${format}"
+      exit 1
+      ;;
+  esac
 }
 
 default_quickstart_root() {
@@ -233,6 +270,10 @@ main() {
       fi
       exec bash "${INSTALL_DPM_SCRIPT}" "$@"
       ;;
+    pins)
+      print_pins "${2:-}"
+      exit 0
+      ;;
     start)
       ensure_quickstart_checkout
       ;;
@@ -254,9 +295,10 @@ main() {
   # Caller env overrides are preserved; package pins are defaults only.
   export CANTON_LOCALNET_AUTH_MODE="${CANTON_LOCALNET_AUTH_MODE:-oauth2}"
   export CANTON_LOCALNET_QUICKSTART_REF="${CANTON_LOCALNET_QUICKSTART_REF:-${DEFAULT_QUICKSTART_REF}}"
-  export CANTON_LOCALNET_SPLICE_VERSION="${CANTON_LOCALNET_SPLICE_VERSION:-$(default_splice_version)}"
-  export CANTON_LOCALNET_SCRIBE_VERSION="${CANTON_LOCALNET_SCRIBE_VERSION:-${DEFAULT_SCRIBE_VERSION}}"
-  export CANTON_LOCALNET_PROTOCOL_VERSION="${CANTON_LOCALNET_PROTOCOL_VERSION:-${DEFAULT_PROTOCOL_VERSION}}"
+  CANTON_LOCALNET_SPLICE_VERSION="$(effective_splice_version)"
+  CANTON_LOCALNET_PQS_VERSION="$(effective_pqs_version)"
+  CANTON_LOCALNET_PROTOCOL_VERSION="$(effective_protocol_version)"
+  export CANTON_LOCALNET_SPLICE_VERSION CANTON_LOCALNET_PQS_VERSION CANTON_LOCALNET_PROTOCOL_VERSION
   export CANTON_LOCALNET_INFRA_ONLY="${CANTON_LOCALNET_INFRA_ONLY:-true}"
 
   exec bash "${LOCALNET_SCRIPT}" "${command}" "$@"

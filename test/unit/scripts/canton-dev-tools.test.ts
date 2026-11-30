@@ -16,7 +16,7 @@ const PACKAGE_JSON = JSON.parse(readFileSync(resolve(REPO_ROOT, 'package.json'),
   config: {
     localnet_quickstart_ref: string;
     localnet_splice_version: string;
-    localnet_scribe_version: string;
+    localnet_pqs_version: string;
     localnet_protocol_version: string;
   };
   bin: Record<string, string>;
@@ -24,8 +24,24 @@ const PACKAGE_JSON = JSON.parse(readFileSync(resolve(REPO_ROOT, 'package.json'),
 
 const DEFAULT_QUICKSTART_REF = PACKAGE_JSON.config.localnet_quickstart_ref;
 const DEFAULT_SPLICE_VERSION = PACKAGE_JSON.config.localnet_splice_version;
-const DEFAULT_SCRIBE_VERSION = PACKAGE_JSON.config.localnet_scribe_version;
+const DEFAULT_PQS_VERSION = PACKAGE_JSON.config.localnet_pqs_version;
 const DEFAULT_PROTOCOL_VERSION = PACKAGE_JSON.config.localnet_protocol_version;
+
+const PIN_ENV_VARS = [
+  'CANTON_LOCALNET_QUICKSTART_REF',
+  'CANTON_LOCALNET_SPLICE_VERSION',
+  'CANTON_LOCALNET_PQS_VERSION',
+  'CANTON_LOCALNET_SCRIBE_VERSION',
+  'CANTON_LOCALNET_PROTOCOL_VERSION',
+] as const;
+
+function envWithoutPins(overrides: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const name of PIN_ENV_VARS) {
+    delete env[name];
+  }
+  return { ...env, ...overrides };
+}
 
 function withPackagedBin(
   localnetScriptBody: string,
@@ -74,36 +90,54 @@ describe('canton-dev-tools pin ownership', (): void => {
 
     expect(localnetBin).toContain(`DEFAULT_QUICKSTART_REF="${DEFAULT_QUICKSTART_REF}"`);
     expect(localnetBin).toContain(`DEFAULT_SPLICE_VERSION="${DEFAULT_SPLICE_VERSION}"`);
-    expect(localnetBin).toContain(`DEFAULT_SCRIBE_VERSION="${DEFAULT_SCRIBE_VERSION}"`);
+    expect(localnetBin).toContain(`DEFAULT_PQS_VERSION="${DEFAULT_PQS_VERSION}"`);
     expect(localnetBin).toContain(`DEFAULT_PROTOCOL_VERSION="${DEFAULT_PROTOCOL_VERSION}"`);
   });
 
   it('exports all four LocalNet pins for npx / direct binary invocations', (): void => {
     const output = withPackagedBin(
       [
+        'printf "ref=%s\\n" "${CANTON_LOCALNET_QUICKSTART_REF}"',
         'printf "splice=%s\\n" "${CANTON_LOCALNET_SPLICE_VERSION}"',
-        'printf "scribe=%s\\n" "${CANTON_LOCALNET_SCRIBE_VERSION}"',
+        'printf "pqs=%s\\n" "${CANTON_LOCALNET_PQS_VERSION}"',
         'printf "protocol=%s\\n" "${CANTON_LOCALNET_PROTOCOL_VERSION}"',
       ].join('\n'),
       (localnetBin, packageRoot) =>
         execFileSync(localnetBin, ['diagnostics'], {
           encoding: 'utf8',
-          env: {
-            ...process.env,
+          env: envWithoutPins({
             CANTON_LOCALNET_CACHE_DIR: resolve(packageRoot, 'cache'),
             HOME: resolve(packageRoot, 'home'),
             CANTON_LOCALNET_SPLICE_VERSION: '',
-            CANTON_LOCALNET_SCRIBE_VERSION: '',
+            CANTON_LOCALNET_PQS_VERSION: '',
             CANTON_LOCALNET_PROTOCOL_VERSION: '',
-          },
+          }),
         })
     );
 
     expect(output.trim().split('\n')).toEqual([
+      `ref=${DEFAULT_QUICKSTART_REF}`,
       `splice=${DEFAULT_SPLICE_VERSION}`,
-      `scribe=${DEFAULT_SCRIBE_VERSION}`,
+      `pqs=${DEFAULT_PQS_VERSION}`,
       `protocol=${DEFAULT_PROTOCOL_VERSION}`,
     ]);
+  });
+
+  it('accepts the deprecated Scribe override as the PQS version', (): void => {
+    const output = withPackagedBin(
+      'printf "%s" "${CANTON_LOCALNET_PQS_VERSION}"\n',
+      (localnetBin, packageRoot) =>
+        execFileSync(localnetBin, ['diagnostics'], {
+          encoding: 'utf8',
+          env: envWithoutPins({
+            CANTON_LOCALNET_CACHE_DIR: resolve(packageRoot, 'cache'),
+            HOME: resolve(packageRoot, 'home'),
+            CANTON_LOCALNET_SCRIBE_VERSION: '9.9.9',
+          }),
+        })
+    );
+
+    expect(output).toBe('9.9.9');
   });
 
   it('uses a non-empty trimmed packaged Splice version', (): void => {
@@ -112,6 +146,59 @@ describe('canton-dev-tools pin ownership', (): void => {
 
   it('falls back to the built-in Splice version when the packaged version is blank', (): void => {
     expect(runPackagedLocalnetWithVersion(' \n\t')).toBe(DEFAULT_SPLICE_VERSION);
+  });
+});
+
+describe('canton-dev-tools pins', (): void => {
+  function runPins(args: readonly string[], env: Record<string, string> = {}): string {
+    return execFileSync(resolve(REPO_ROOT, 'bin/canton-dev-tools'), ['pins', ...args], {
+      encoding: 'utf8',
+      env: envWithoutPins(env),
+    });
+  }
+
+  it('prints the package pins as CANTON_LOCALNET_* lines', (): void => {
+    expect(runPins([]).trim().split('\n')).toEqual([
+      `CANTON_LOCALNET_QUICKSTART_REF=${DEFAULT_QUICKSTART_REF}`,
+      `CANTON_LOCALNET_SPLICE_VERSION=${DEFAULT_SPLICE_VERSION}`,
+      `CANTON_LOCALNET_PQS_VERSION=${DEFAULT_PQS_VERSION}`,
+      `CANTON_LOCALNET_PROTOCOL_VERSION=${DEFAULT_PROTOCOL_VERSION}`,
+    ]);
+  });
+
+  it('prints the package pins as JSON', (): void => {
+    expect(JSON.parse(runPins(['--json']))).toEqual({
+      quickstartRef: DEFAULT_QUICKSTART_REF,
+      spliceVersion: DEFAULT_SPLICE_VERSION,
+      pqsVersion: DEFAULT_PQS_VERSION,
+      protocolVersion: DEFAULT_PROTOCOL_VERSION,
+    });
+  });
+
+  it('reports caller overrides as the effective pins', (): void => {
+    expect(
+      JSON.parse(
+        runPins(['--json'], {
+          CANTON_LOCALNET_SPLICE_VERSION: '1.2.3',
+          CANTON_LOCALNET_PROTOCOL_VERSION: '99',
+        })
+      )
+    ).toMatchObject({ spliceVersion: '1.2.3', protocolVersion: '99' });
+  });
+
+  it('rejects unknown options', (): void => {
+    expect(() => runPins(['--yaml'])).toThrow();
+  });
+
+  it('matches the TypeScript LOCALNET_PINS export', async (): Promise<void> => {
+    const { LOCALNET_PINS, localnetPinsToEnv } = await import('../../../src/localnet');
+    expect(JSON.parse(runPins(['--json']))).toEqual(LOCALNET_PINS);
+    expect(
+      runPins([])
+        .trim()
+        .split('\n')
+        .map((line) => line.split('='))
+    ).toEqual(Object.entries(localnetPinsToEnv()));
   });
 });
 

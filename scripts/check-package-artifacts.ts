@@ -5,6 +5,8 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlin
 import { tmpdir } from 'os';
 import { join } from 'path';
 
+import { readLocalnetPins } from '../src/localnet/pins';
+
 interface NpmPackFile {
   path: string;
   size: number;
@@ -99,42 +101,16 @@ function throwIfSpawnFailed(command: string, result: SpawnSyncReturns<string>): 
   throw new Error(spawnFailureDetails(command, result));
 }
 
-function readPackageConfigPins(): {
-  quickstartRef: string;
-  spliceVersion: string;
-  scribeVersion: string;
-  protocolVersion: string;
-} {
-  const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
-    config?: {
-      localnet_quickstart_ref?: string;
-      localnet_splice_version?: string;
-      localnet_scribe_version?: string;
-      localnet_protocol_version?: string;
-    };
-  };
-
-  const quickstartRef = pkg.config?.localnet_quickstart_ref;
-  const spliceVersion = pkg.config?.localnet_splice_version;
-  const scribeVersion = pkg.config?.localnet_scribe_version;
-  const protocolVersion = pkg.config?.localnet_protocol_version;
-  if (!quickstartRef || !spliceVersion || !scribeVersion || !protocolVersion) {
-    throw new Error(
-      'package.json config must define localnet_quickstart_ref, localnet_splice_version, localnet_scribe_version, and localnet_protocol_version'
-    );
-  }
-
-  return { quickstartRef, spliceVersion, scribeVersion, protocolVersion };
-}
-
 function verifyPackagedLocalnetPins(): void {
   const localnetBin = readFileSync(join(process.cwd(), 'bin', 'canton-dev-tools'), 'utf8');
-  const { quickstartRef, spliceVersion, scribeVersion, protocolVersion } = readPackageConfigPins();
+  const { quickstartRef, spliceVersion, pqsVersion, protocolVersion } = readLocalnetPins(
+    join(process.cwd(), 'package.json')
+  );
 
   const expectedDefaults: Array<[string, string]> = [
     ['DEFAULT_QUICKSTART_REF', quickstartRef],
     ['DEFAULT_SPLICE_VERSION', spliceVersion],
-    ['DEFAULT_SCRIBE_VERSION', scribeVersion],
+    ['DEFAULT_PQS_VERSION', pqsVersion],
     ['DEFAULT_PROTOCOL_VERSION', protocolVersion],
   ];
 
@@ -212,6 +188,8 @@ for (const requiredPath of [
   'dist/testing/index.d.ts',
   'dist/daml/index.js',
   'dist/daml/index.d.ts',
+  'dist/localnet/index.js',
+  'dist/localnet/index.d.ts',
   'dist/cli.js',
   'bin/canton-dev-tools',
   'scripts/localnet-cloud.sh',
