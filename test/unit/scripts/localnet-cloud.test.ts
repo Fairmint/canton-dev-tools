@@ -466,15 +466,39 @@ describe('localnet-cloud compose resource constraints', (): void => {
     writeFileSync(override, 'services: {}\n');
     try {
       const quickstart = createQuickstartWithConstraints(root, {});
-      const { command } = runComposeTest(quickstart, {
-        CANTON_LOCALNET_COMPOSE_OVERRIDE: override,
-      });
+      const { command } = runComposeTest(
+        quickstart,
+        {
+          CANTON_LOCALNET_COMPOSE_OVERRIDE: override,
+        },
+        `PROJECT_ROOT="${root}"\n`
+      );
       const overrideIndex = command.indexOf(`-f "${override}"`);
       const upIndex = command.indexOf('up -d');
       expect(overrideIndex).toBeGreaterThan(-1);
       expect(overrideIndex).toBeLessThan(upIndex);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves a relative CANTON_LOCALNET_COMPOSE_OVERRIDE against PROJECT_ROOT', (): void => {
+    const consumer = mkdtempSync(resolve(tmpdir(), 'canton-localnet-consumer-'));
+    const overrideRel = 'ci/localnet-memory.override.yaml';
+    const overrideAbs = resolve(consumer, overrideRel);
+    mkdirSync(resolve(consumer, 'ci'), { recursive: true });
+    writeFileSync(overrideAbs, 'services: {}\n');
+    try {
+      const quickstart = createQuickstartWithConstraints(consumer, {});
+      const { command } = runComposeTest(
+        quickstart,
+        { CANTON_LOCALNET_COMPOSE_OVERRIDE: overrideRel },
+        `PROJECT_ROOT="${consumer}"\n`
+      );
+      expect(command).toContain(`-f "${overrideAbs}"`);
+      expect(command).not.toContain(`-f "${overrideRel}"`);
+    } finally {
+      rmSync(consumer, { recursive: true, force: true });
     }
   });
 

@@ -220,6 +220,22 @@ run_quickstart_make() {
   run_quickstart_command "make ${target}"
 }
 
+compose_override_absolute_path() {
+  local raw="$1"
+  local relative=""
+
+  if [[ "${raw}" == /* ]]; then
+    printf '%s' "${raw}"
+    return
+  fi
+
+  relative="${raw#./}"
+  (
+    cd "${PROJECT_ROOT}" || exit 1
+    printf '%s/%s' "$(pwd)" "${relative}"
+  )
+}
+
 run_infra_compose() {
   local compose_args="$1"
   local keycloak_compose_file=""
@@ -254,10 +270,12 @@ run_infra_compose() {
   fi
 
   if [[ -n "${CANTON_LOCALNET_COMPOSE_OVERRIDE:-}" ]]; then
-    if [[ -f "${CANTON_LOCALNET_COMPOSE_OVERRIDE}" ]]; then
-      compose_override_file="-f \"${CANTON_LOCALNET_COMPOSE_OVERRIDE}\""
+    local compose_override_path=""
+    compose_override_path="$(compose_override_absolute_path "${CANTON_LOCALNET_COMPOSE_OVERRIDE}")"
+    if [[ -f "${compose_override_path}" ]]; then
+      compose_override_file="-f \"${compose_override_path}\""
     else
-      log "CANTON_LOCALNET_COMPOSE_OVERRIDE not found: ${CANTON_LOCALNET_COMPOSE_OVERRIDE}; skipping."
+      log "CANTON_LOCALNET_COMPOSE_OVERRIDE not found: ${compose_override_path}; skipping."
     fi
   fi
 
