@@ -225,6 +225,11 @@ run_infra_compose() {
   local keycloak_compose_file=""
   local keycloak_env_file=""
   local keycloak_profile=""
+  local localnet_constraints_file=""
+  local keycloak_constraints_file=""
+  local compose_override_file=""
+  local localnet_dir="${QUICKSTART_DIR}/docker/modules/localnet"
+  local keycloak_dir="${QUICKSTART_DIR}/docker/modules/keycloak"
 
   if [[ "$(current_auth_mode)" == "oauth2" ]]; then
     keycloak_compose_file='-f "${MODULES_DIR}/keycloak/compose.yaml"'
@@ -232,9 +237,35 @@ run_infra_compose() {
     keycloak_profile='--profile keycloak'
   fi
 
+  if is_truthy "${CANTON_LOCALNET_RESOURCE_CONSTRAINTS:-true}"; then
+    if [[ -f "${localnet_dir}/resource-constraints.yaml" ]]; then
+      localnet_constraints_file='-f "${LOCALNET_DIR}/resource-constraints.yaml"'
+    else
+      log "Missing ${localnet_dir}/resource-constraints.yaml; skipping resource constraints for LocalNet."
+    fi
+
+    if [[ "$(current_auth_mode)" == "oauth2" ]]; then
+      if [[ -f "${keycloak_dir}/resource-constraints.yaml" ]]; then
+        keycloak_constraints_file='-f "${MODULES_DIR}/keycloak/resource-constraints.yaml"'
+      else
+        log "Missing ${keycloak_dir}/resource-constraints.yaml; skipping resource constraints for Keycloak."
+      fi
+    fi
+  fi
+
+  if [[ -n "${CANTON_LOCALNET_COMPOSE_OVERRIDE:-}" ]]; then
+    if [[ -f "${CANTON_LOCALNET_COMPOSE_OVERRIDE}" ]]; then
+      compose_override_file="-f \"${CANTON_LOCALNET_COMPOSE_OVERRIDE}\""
+    else
+      log "CANTON_LOCALNET_COMPOSE_OVERRIDE not found: ${CANTON_LOCALNET_COMPOSE_OVERRIDE}; skipping."
+    fi
+  fi
+
   run_quickstart_command "docker compose \
     -f \"\${LOCALNET_DIR}/compose.yaml\" \
+    ${localnet_constraints_file} \
     ${keycloak_compose_file} \
+    ${keycloak_constraints_file} \
     --env-file .env \
     --env-file .env.local \
     --env-file \"\${LOCALNET_DIR}/compose.env\" \
@@ -244,6 +275,7 @@ run_infra_compose() {
     --profile app-user \
     --profile sv \
     ${keycloak_profile} \
+    ${compose_override_file} \
     ${compose_args}"
 }
 
@@ -1231,6 +1263,9 @@ Environment:
   CANTON_LOCALNET_QUICKSTART_DIR=<path>       Use an existing cn-quickstart/quickstart directory
   CANTON_LOCALNET_MODULE_SOURCE=splice|quickstart
                                               LocalNet compose module source (default: splice)
+  CANTON_LOCALNET_RESOURCE_CONSTRAINTS=true|false
+                                              Load cn-quickstart resource-constraints.yaml (default: true)
+  CANTON_LOCALNET_COMPOSE_OVERRIDE=<path>     Optional final compose file to layer on top
 USAGE
 }
 
