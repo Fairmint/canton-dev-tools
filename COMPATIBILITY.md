@@ -105,6 +105,8 @@ These remain supported for one-off local experiments:
 - `CANTON_LOCALNET_CACHE_DIR`
 - `CANTON_LOCALNET_AUTH_MODE`
 - `CANTON_LOCALNET_INFRA_ONLY`
+- `CANTON_LOCALNET_RESOURCE_CONSTRAINTS` (default `true`; loads cn-quickstart `resource-constraints.yaml` for LocalNet and Keycloak in oauth2 mode)
+- `CANTON_LOCALNET_COMPOSE_OVERRIDE` (optional path appended last to the compose command)
 
 Changing the default pins is a breaking compatibility change for shared LocalNet CI and should be reviewed with downstream consumers.
 

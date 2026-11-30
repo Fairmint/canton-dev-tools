@@ -79,6 +79,20 @@ jobs:
           docker logs canton 2>&1 | grep -F "protocol version = ${protocol}" >/dev/null
           echo "Synchronizer runs protocol version ${protocol}"
 
+      - name: LocalNet container memory caps
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          memory="$(docker inspect canton splice postgres --format '{{.Name}} {{.HostConfig.Memory}}')"
+          echo "${memory}"
+          echo "${memory}" | grep -F '/canton 4294967296' >/dev/null
+          echo "${memory}" | grep -F '/splice 3221225472' >/dev/null
+          echo "${memory}" | grep -F '/postgres 2147483648' >/dev/null
+          # Not grep -q: exiting on the first match SIGPIPEs docker logs and fails under pipefail.
+          docker logs canton 2>&1 | grep -F 'Picked up _JAVA_OPTIONS' | grep -F -- '-Xmx2560m' >/dev/null
+          docker logs splice 2>&1 | grep -F 'Picked up _JAVA_OPTIONS' | grep -F -- '-Xmx2560m' >/dev/null
+          echo "LocalNet memory caps and JVM heap limits are active."
+
       # Prefer a real step with clear failure when LocalNet / Docker is not ready.
       # Do NOT invent a Fairmint token — uses fixtures/splice-test-token-v2 (CIP-112 capable).
       - name: CIP-56 / CIP-112 transfer smoke (Splice TestTokenV2)

@@ -76,6 +76,8 @@ Environment:
   CANTON_LOCALNET_SPLICE_REPO        Git repo for the Splice LocalNet module (default canton-network/splice)
   CANTON_LOCALNET_AUTH_MODE          oauth2 (package default) or shared-secret
   CANTON_LOCALNET_INFRA_ONLY         Defaults to true for this package binary
+  CANTON_LOCALNET_RESOURCE_CONSTRAINTS Load cn-quickstart resource-constraints.yaml (default: true)
+  CANTON_LOCALNET_COMPOSE_OVERRIDE     Optional final compose file to layer on top
   SPLICE_REF / SPLICE_REPO           Overrides for sync-splice-dars
   CANTON_SPLICE_DARS_CONFIG          Optional path override (else packaged default / splice-dars.json)
 USAGE

@@ -2,6 +2,14 @@
 
 Release notes are prepended here by `npm run prepare-release` on each publish to npm.
 
+## v0.2.1
+
+- LocalNet `start` and `teardown` load cn-quickstart's `resource-constraints.yaml` by default
+  (canton 4g, splice 3g, postgres 2g, JVM `-Xmx2560m`), matching upstream `RESOURCE_CONSTRAINTS_ENABLED`.
+  Opt out with `CANTON_LOCALNET_RESOURCE_CONSTRAINTS=false`.
+- Optional `CANTON_LOCALNET_COMPOSE_OVERRIDE` appends a final compose file for consumer-specific
+  tightening without a new release.
+
 ## v0.2.0 upgrade notes (breaking LocalNet pins)
 
 LocalNet now matches Canton Network MainNet after the December 2026 upgrades:

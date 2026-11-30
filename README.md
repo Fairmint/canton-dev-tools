@@ -43,6 +43,12 @@ Splice ships at the pinned Splice tag (`cluster/compose/localnet` in
 matches the images. See [COMPATIBILITY.md](./COMPATIBILITY.md#localnet-compose-module) for why and
 how to opt out.
 
+By default, `start` and `teardown` also pass cn-quickstart's `resource-constraints.yaml` so Canton,
+Splice, and LocalNet Postgres run with fixed memory ceilings independent of host size (same as
+upstream `RESOURCE_CONSTRAINTS_ENABLED`). Set `CANTON_LOCALNET_RESOURCE_CONSTRAINTS=false` to opt
+out. Use `CANTON_LOCALNET_COMPOSE_OVERRIDE` to append a final compose file for tighter caps without
+a new package release.
+
 ### CLI
 
 ```bash
