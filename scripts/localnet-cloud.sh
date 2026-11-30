@@ -481,6 +481,11 @@ ensure_splice_localnet_module() {
   case "${LOCALNET_MODULE_SOURCE}" in
     splice) ;;
     quickstart)
+      if localnet_module_from_splice; then
+        log "${QUICKSTART_DIR} already has the Splice LocalNet module installed, so CANTON_LOCALNET_MODULE_SOURCE=quickstart cannot apply."
+        log "Use a fresh checkout (set CANTON_LOCALNET_CACHE_DIR to an empty directory) to run cn-quickstart's own module."
+        exit 1
+      fi
       log "Using cn-quickstart's own LocalNet module (CANTON_LOCALNET_MODULE_SOURCE=quickstart)."
       return
       ;;

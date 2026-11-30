@@ -64,7 +64,10 @@ must use `client-config` / `auth-config` and the SV app requires `onboarding-sna
    `NGINX_VERSION` to an `nginx-unprivileged` digest).
 
 Set `CANTON_LOCALNET_MODULE_SOURCE=quickstart` to keep cn-quickstart's own module (for example,
-when pinning an older Splice release that cn-quickstart's module still supports).
+when pinning an older Splice release that cn-quickstart's module still supports). This must be set
+on the first start of a checkout: once the Splice module is installed, `start` fails with
+`CANTON_LOCALNET_MODULE_SOURCE=quickstart` rather than mixing modules, so point
+`CANTON_LOCALNET_CACHE_DIR` at an empty directory to switch.
 
 ## Upgrading an existing LocalNet
 

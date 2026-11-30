@@ -286,6 +286,29 @@ describe('localnet-cloud Splice LocalNet module', (): void => {
     }
   });
 
+  it('refuses the quickstart module source once the Splice module is installed', (): void => {
+    const root = mkdtempSync(resolve(tmpdir(), 'canton-localnet-module-'));
+    try {
+      const repo = createSpliceRepo(root, '0.10.3');
+      const quickstart = createQuickstart(root);
+      const env = {
+        CANTON_LOCALNET_SPLICE_VERSION: '0.10.3',
+        CANTON_LOCALNET_SPLICE_REPO: `file://${repo}`,
+      };
+      runWithEnv('QUICKSTART_DIR="$1"\nensure_splice_localnet_module', env, [quickstart]);
+
+      expect(() =>
+        runWithEnv(
+          'QUICKSTART_DIR="$1"\nensure_splice_localnet_module 2>/dev/null',
+          { ...env, CANTON_LOCALNET_MODULE_SOURCE: 'quickstart' },
+          [quickstart]
+        )
+      ).toThrow();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('fails when the pinned Splice version cannot be fetched', (): void => {
     const root = mkdtempSync(resolve(tmpdir(), 'canton-localnet-module-'));
     try {
