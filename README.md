@@ -395,4 +395,4 @@ npm install
 npm run verify
 ```
 
-`npm run verify` is read-only and runs what required CI runs (format and lint in check mode, typecheck, tests, build, `pack:check`). Run it before leaving draft.
+`npm run verify` runs what required CI runs (format and lint in check mode, typecheck, tests, build, `pack:check`) and never autofixes source files. It is not side-effect free: `build` rewrites `dist`, and `pack:check` runs `prepack`, whose `clean` step deletes `dist` and any existing `coverage` reports. Copy `coverage` elsewhere first if you need it. Run it before leaving draft.
