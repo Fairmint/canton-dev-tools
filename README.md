@@ -392,7 +392,7 @@ Every push/merge to `main` runs [`.github/workflows/publish.yml`](./.github/work
 
 ```bash
 npm install
-npm run build
-npm test
-npm run pack:check
+npm run verify
 ```
+
+`npm run verify` is read-only and runs what required CI runs (format and lint in check mode, typecheck, tests, build, `pack:check`). Run it before leaving draft.

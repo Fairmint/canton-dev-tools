@@ -81,7 +81,8 @@
     "test": "npm run -s typecheck && jest",
     "test:ci": "npm run -s typecheck && jest --runInBand",
     "test:watch": "jest --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run -s format && npm run -s lint && npm run -s typecheck && npm run -s test:ci && npm run -s build && npm run -s pack:check"
   },
   "peerDependencies": {
     "@fairmint/canton-node-sdk": ">=0.0.232 <0.1.0"
