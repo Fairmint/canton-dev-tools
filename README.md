@@ -392,7 +392,7 @@ Every push/merge to `main` runs [`.github/workflows/publish.yml`](./.github/work
 
 ```bash
 npm install
-npm run build
-npm test
-npm run pack:check
+npm run verify
 ```
+
+`npm run verify` runs what required CI runs (format and lint in check mode, typecheck, tests, build, `pack:check`) and never autofixes source files. It is not side-effect free: `build` rewrites `dist`, and `pack:check` runs `prepack`, whose `clean` step deletes `dist` and any existing `coverage` reports. Copy `coverage` elsewhere first if you need it. Run it before leaving draft.
