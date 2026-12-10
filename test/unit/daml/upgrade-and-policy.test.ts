@@ -38,8 +38,8 @@ describe('checkUpgradeCompatibility', (): void => {
 
   beforeEach((): void => {
     rootDir = mkdtempSync(join(tmpdir(), 'canton-dev-tools-upgrade-'));
-    writePackage(rootDir, 'WrappedAssets-v01', 'WrappedAssets-v01', '0.0.2');
-    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - WrappedAssets-v01\n`);
+    writePackage(rootDir, 'PermissionedAssets-v01', 'PermissionedAssets-v01', '0.0.2');
+    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - PermissionedAssets-v01\n`);
   });
 
   afterEach((): void => {
@@ -67,7 +67,7 @@ describe('checkUpgradeCompatibility', (): void => {
     writePackage(rootDir, 'Other-v01', 'Other-v01', '0.0.1');
     writeFileSync(
       join(rootDir, 'multi-package.yaml'),
-      `packages:\n  - WrappedAssets-v01\n  - Other-v01\n`
+      `packages:\n  - PermissionedAssets-v01\n  - Other-v01\n`
     );
     const built = Buffer.from('other-dar');
     const distDir = join(rootDir, 'generated', 'build', 'Other-v01', '.daml', 'dist');
@@ -97,7 +97,7 @@ describe('checkUpgradeCompatibility', (): void => {
       expect(() => checkUpgradeCompatibility({ rootDir })).toThrow(
         /Upgrade compatibility check failed/
       );
-      expect(logged.join('\n')).toMatch(/WrappedAssets-v01: no built DAR found/);
+      expect(logged.join('\n')).toMatch(/PermissionedAssets-v01: no built DAR found/);
     } finally {
       errorSpy.mockRestore();
       logSpy.mockRestore();
@@ -106,25 +106,25 @@ describe('checkUpgradeCompatibility', (): void => {
 
   it('rejects non-semver versions in dars.lock when selecting upgrade baselines', (): void => {
     const currentBytes = Buffer.from('current-dar');
-    const distDir = join(rootDir, 'generated', 'build', 'WrappedAssets-v01', '.daml', 'dist');
+    const distDir = join(rootDir, 'generated', 'build', 'PermissionedAssets-v01', '.daml', 'dist');
     mkdirSync(distDir, { recursive: true });
-    writeFileSync(join(distDir, 'WrappedAssets-v01-0.0.2.dar'), currentBytes);
-    mkdirSync(join(rootDir, 'dars', 'WrappedAssets-v01', '0.0.2'), { recursive: true });
+    writeFileSync(join(distDir, 'PermissionedAssets-v01-0.0.2.dar'), currentBytes);
+    mkdirSync(join(rootDir, 'dars', 'PermissionedAssets-v01', '0.0.2'), { recursive: true });
     writeFileSync(
-      join(rootDir, 'dars', 'WrappedAssets-v01', '0.0.2', 'WrappedAssets-v01.dar'),
+      join(rootDir, 'dars', 'PermissionedAssets-v01', '0.0.2', 'PermissionedAssets-v01.dar'),
       currentBytes
     );
     saveDarsLock(rootDir, {
       version: 1,
       packages: {
-        'WrappedAssets-v01/not-a-version/WrappedAssets-v01.dar': {
+        'PermissionedAssets-v01/not-a-version/PermissionedAssets-v01.dar': {
           sha256: sha256('x'),
           size: 1,
           sdkVersion: '3.5.2',
           uploadedAt: '2026-01-01T00:00:00.000Z',
           networks: [],
         },
-        'WrappedAssets-v01/0.0.2/WrappedAssets-v01.dar': {
+        'PermissionedAssets-v01/0.0.2/PermissionedAssets-v01.dar': {
           sha256: sha256(currentBytes),
           size: currentBytes.length,
           sdkVersion: '3.5.2',
@@ -139,27 +139,27 @@ describe('checkUpgradeCompatibility', (): void => {
 
   it('fails when an older lock baseline is missing on disk instead of treating as first release', (): void => {
     const currentBytes = Buffer.from('current-dar');
-    const distDir = join(rootDir, 'generated', 'build', 'WrappedAssets-v01', '.daml', 'dist');
+    const distDir = join(rootDir, 'generated', 'build', 'PermissionedAssets-v01', '.daml', 'dist');
     mkdirSync(distDir, { recursive: true });
-    writeFileSync(join(distDir, 'WrappedAssets-v01-0.0.2.dar'), currentBytes);
+    writeFileSync(join(distDir, 'PermissionedAssets-v01-0.0.2.dar'), currentBytes);
 
-    mkdirSync(join(rootDir, 'dars', 'WrappedAssets-v01', '0.0.2'), { recursive: true });
+    mkdirSync(join(rootDir, 'dars', 'PermissionedAssets-v01', '0.0.2'), { recursive: true });
     writeFileSync(
-      join(rootDir, 'dars', 'WrappedAssets-v01', '0.0.2', 'WrappedAssets-v01.dar'),
+      join(rootDir, 'dars', 'PermissionedAssets-v01', '0.0.2', 'PermissionedAssets-v01.dar'),
       currentBytes
     );
     // 0.0.1 is in the lock but intentionally absent from dars/
     saveDarsLock(rootDir, {
       version: 1,
       packages: {
-        'WrappedAssets-v01/0.0.1/WrappedAssets-v01.dar': {
+        'PermissionedAssets-v01/0.0.1/PermissionedAssets-v01.dar': {
           sha256: sha256('older-dar'),
           size: 9,
           sdkVersion: '3.5.2',
           uploadedAt: '2026-01-01T00:00:00.000Z',
           networks: [],
         },
-        'WrappedAssets-v01/0.0.2/WrappedAssets-v01.dar': {
+        'PermissionedAssets-v01/0.0.2/PermissionedAssets-v01.dar': {
           sha256: sha256(currentBytes),
           size: currentBytes.length,
           sdkVersion: '3.5.2',
@@ -179,7 +179,7 @@ describe('checkUpgradeCompatibility', (): void => {
         /Upgrade compatibility check failed/
       );
       expect(logged.join('\n')).toMatch(
-        /Baseline backup missing on disk: WrappedAssets-v01\/0\.0\.1\/WrappedAssets-v01\.dar/
+        /Baseline backup missing on disk: PermissionedAssets-v01\/0\.0\.1\/PermissionedAssets-v01\.dar/
       );
     } finally {
       errorSpy.mockRestore();
@@ -190,18 +190,18 @@ describe('checkUpgradeCompatibility', (): void => {
   it('fails when the committed current backup exists but does not match dars.lock', (): void => {
     const buildBytes = Buffer.from('build-dar');
     const corruptBackup = Buffer.from('corrupt-backup-bytes');
-    const distDir = join(rootDir, 'generated', 'build', 'WrappedAssets-v01', '.daml', 'dist');
+    const distDir = join(rootDir, 'generated', 'build', 'PermissionedAssets-v01', '.daml', 'dist');
     mkdirSync(distDir, { recursive: true });
-    writeFileSync(join(distDir, 'WrappedAssets-v01-0.0.2.dar'), buildBytes);
-    mkdirSync(join(rootDir, 'dars', 'WrappedAssets-v01', '0.0.2'), { recursive: true });
+    writeFileSync(join(distDir, 'PermissionedAssets-v01-0.0.2.dar'), buildBytes);
+    mkdirSync(join(rootDir, 'dars', 'PermissionedAssets-v01', '0.0.2'), { recursive: true });
     writeFileSync(
-      join(rootDir, 'dars', 'WrappedAssets-v01', '0.0.2', 'WrappedAssets-v01.dar'),
+      join(rootDir, 'dars', 'PermissionedAssets-v01', '0.0.2', 'PermissionedAssets-v01.dar'),
       corruptBackup
     );
     saveDarsLock(rootDir, {
       version: 1,
       packages: {
-        'WrappedAssets-v01/0.0.2/WrappedAssets-v01.dar': {
+        'PermissionedAssets-v01/0.0.2/PermissionedAssets-v01.dar': {
           sha256: sha256(buildBytes),
           size: buildBytes.length,
           sdkVersion: '3.5.2',
@@ -233,8 +233,8 @@ describe('checkDarVersionPolicy --package', (): void => {
 
   beforeEach((): void => {
     rootDir = mkdtempSync(join(tmpdir(), 'canton-dev-tools-policy-'));
-    writePackage(rootDir, 'WrappedAssets-v01', 'WrappedAssets-v01', '0.0.1');
-    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - WrappedAssets-v01\n`);
+    writePackage(rootDir, 'PermissionedAssets-v01', 'PermissionedAssets-v01', '0.0.1');
+    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - PermissionedAssets-v01\n`);
     mkdirSync(join(rootDir, 'dars'), { recursive: true });
     saveDarsLock(rootDir, { version: 1, packages: {} });
 
@@ -255,7 +255,7 @@ describe('checkDarVersionPolicy --package', (): void => {
 
     // With --package, the named package is selected and validated.
     expect(() =>
-      checkDarVersionPolicy({ rootDir, base: 'HEAD', packageKey: 'WrappedAssets-v01' })
+      checkDarVersionPolicy({ rootDir, base: 'HEAD', packageKey: 'PermissionedAssets-v01' })
     ).toThrow(/Current package is not backed up/);
   });
 
@@ -267,11 +267,11 @@ describe('checkDarVersionPolicy --package', (): void => {
 
   it('rejects daml.yaml versions that are not strict semver before building lock paths', (): void => {
     writeFileSync(
-      join(rootDir, 'WrappedAssets-v01', 'daml.yaml'),
-      `sdk-version: 3.5.2\nname: WrappedAssets-v01\nsource: daml\nversion: ../escape\ndependencies: []\n`
+      join(rootDir, 'PermissionedAssets-v01', 'daml.yaml'),
+      `sdk-version: 3.5.2\nname: PermissionedAssets-v01\nsource: daml\nversion: ../escape\ndependencies: []\n`
     );
     expect(() =>
-      checkDarVersionPolicy({ rootDir, base: 'HEAD', packageKey: 'WrappedAssets-v01' })
+      checkDarVersionPolicy({ rootDir, base: 'HEAD', packageKey: 'PermissionedAssets-v01' })
     ).toThrow(/invalid version/);
   });
 });
@@ -281,8 +281,8 @@ describe('dar version policy extra watch paths', (): void => {
 
   beforeEach((): void => {
     rootDir = mkdtempSync(join(tmpdir(), 'canton-dev-tools-policy-watch-'));
-    writePackage(rootDir, 'WrappedAssets-v01', 'WrappedAssets-v01', '0.0.1');
-    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - WrappedAssets-v01\n`);
+    writePackage(rootDir, 'PermissionedAssets-v01', 'PermissionedAssets-v01', '0.0.1');
+    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - PermissionedAssets-v01\n`);
     mkdirSync(join(rootDir, 'dars'), { recursive: true });
     saveDarsLock(rootDir, { version: 1, packages: {} });
     writeFileSync(
@@ -379,7 +379,7 @@ describe('dar version policy extra watch paths', (): void => {
       selectChangedPackages(rootDir, base, lock, lock, packages, ['scripts/codegen']).map(
         (pkg) => pkg.name
       )
-    ).toEqual(['WrappedAssets-v01']);
+    ).toEqual(['PermissionedAssets-v01']);
 
     expect(() => checkDarVersionPolicy({ rootDir, base })).not.toThrow();
     expect(() =>
@@ -400,7 +400,7 @@ describe('dar version policy extra watch paths', (): void => {
       selectChangedPackages(rootDir, base, lock, lock, packages, ['libs/splice']).map(
         (pkg) => pkg.name
       )
-    ).toEqual(['WrappedAssets-v01']);
+    ).toEqual(['PermissionedAssets-v01']);
 
     writeFileSync(
       join(rootDir, 'canton-daml-tooling.json'),

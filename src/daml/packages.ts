@@ -19,7 +19,7 @@ import { isContractNetwork, type ContractNetwork } from './types';
 export interface PackageConfig {
   /** Stable CLI key derived from the source directory basename (lowercase). */
   key: string;
-  /** DAML package name from daml.yaml (e.g. `WrappedAssets-v01`). */
+  /** DAML package name from daml.yaml (e.g. `PermissionedAssets-v01`). */
   name: string;
   /** DAR file name without extension (same as name). */
   darName: string;

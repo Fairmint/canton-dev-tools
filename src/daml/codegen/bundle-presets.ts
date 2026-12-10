@@ -1,7 +1,7 @@
 /**
  * Built-in stdlib / Splice dependency presets for DAML→JS bundling.
  *
- * Product packages (WrappedAssets, OCP, NFT, …) are never named here — consumers
+ * Product packages (PermissionedAssets, OCP, NFT, …) are never named here — consumers
  * select presets via `daml-js-bundle.json`.
  */
 
