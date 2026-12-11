@@ -27,9 +27,9 @@ export interface DamlJsBundlePins {
 }
 
 export interface RootIndexTemplateEntry {
-  /** Relative module path from output lib (e.g. `./WrappedAssets/Holding/module`). */
+  /** Relative module path from output lib (e.g. `./PermissionedAssets/Holding/module`). */
   from: string;
-  /** Exported binding on that module (e.g. `WrappedAsset`). */
+  /** Exported binding on that module (e.g. `PermissionedAsset`). */
   binding: string;
   /** Property to expose (default `templateId`). */
   field?: string;
@@ -59,7 +59,7 @@ export interface RootIndexConfig {
   namespaces: string[];
   /**
    * Optional frozen template-id constant maps written into the root index.
-   * Keys are export names (e.g. `WRAPPED_ASSETS_TEMPLATES`).
+   * Keys are export names (e.g. `PERMISSIONED_ASSETS_TEMPLATES`).
    */
   templateConstants?: Record<string, Record<string, RootIndexTemplateEntry>>;
   /**

@@ -14,21 +14,24 @@ describe('daml package discovery + prepare-build', (): void => {
 
   beforeEach((): void => {
     rootDir = mkdtempSync(join(tmpdir(), 'canton-dev-tools-daml-'));
-    mkdirSync(join(rootDir, 'WrappedAssets-v01', 'daml'), { recursive: true });
+    mkdirSync(join(rootDir, 'PermissionedAssets-v01', 'daml'), { recursive: true });
     mkdirSync(join(rootDir, 'Test', 'daml'), { recursive: true });
     writeFileSync(
       join(rootDir, 'multi-package.yaml'),
-      `packages:\n  - WrappedAssets-v01\n  - Test\n`
+      `packages:\n  - PermissionedAssets-v01\n  - Test\n`
     );
     writeFileSync(
-      join(rootDir, 'WrappedAssets-v01', 'daml.yaml'),
-      `sdk-version: 3.5.2\nname: WrappedAssets-v01\nsource: daml\nversion: 0.0.1\ndependencies: []\n`
+      join(rootDir, 'PermissionedAssets-v01', 'daml.yaml'),
+      `sdk-version: 3.5.2\nname: PermissionedAssets-v01\nsource: daml\nversion: 0.0.1\ndependencies: []\n`
     );
     writeFileSync(
       join(rootDir, 'Test', 'daml.yaml'),
-      `sdk-version: 3.5.2\nname: Test\nsource: daml\nversion: 0.0.1\ndependencies:\n  - ../WrappedAssets-v01/.daml/dist/WrappedAssets-v01-0.0.1.dar\n`
+      `sdk-version: 3.5.2\nname: Test\nsource: daml\nversion: 0.0.1\ndependencies:\n  - ../PermissionedAssets-v01/.daml/dist/PermissionedAssets-v01-0.0.1.dar\n`
     );
-    writeFileSync(join(rootDir, 'WrappedAssets-v01', 'daml', 'Main.daml'), 'module Main where\n');
+    writeFileSync(
+      join(rootDir, 'PermissionedAssets-v01', 'daml', 'Main.daml'),
+      'module Main where\n'
+    );
     writeFileSync(join(rootDir, 'Test', 'daml', 'Main.daml'), 'module Main where\n');
   });
 
@@ -38,18 +41,18 @@ describe('daml package discovery + prepare-build', (): void => {
 
   it('discovers packages from multi-package.yaml and excludes Test by default for managed set', (): void => {
     const all = discoverPackages(rootDir);
-    expect(all.map((pkg) => pkg.name)).toEqual(['WrappedAssets-v01', 'Test']);
+    expect(all.map((pkg) => pkg.name)).toEqual(['PermissionedAssets-v01', 'Test']);
 
     const managed = discoverManagedPackages(rootDir);
-    expect(managed.map((pkg) => pkg.name)).toEqual(['WrappedAssets-v01']);
-    expect(managed[0]?.buildDir).toBe('generated/build/WrappedAssets-v01');
-    expect(managed[0]?.key).toBe('wrappedassets-v01');
+    expect(managed.map((pkg) => pkg.name)).toEqual(['PermissionedAssets-v01']);
+    expect(managed[0]?.buildDir).toBe('generated/build/PermissionedAssets-v01');
+    expect(managed[0]?.key).toBe('permissionedassets-v01');
   });
 
-  it('fuzzy-matches package aliases like wrappedAssets', (): void => {
+  it('fuzzy-matches package aliases like permissionedAssets', (): void => {
     const managed = discoverManagedPackages(rootDir);
-    expect(findPackage(managed, 'wrappedAssets')?.name).toBe('WrappedAssets-v01');
-    expect(findPackage(managed, 'WrappedAssets-v01')?.key).toBe('wrappedassets-v01');
+    expect(findPackage(managed, 'permissionedAssets')?.name).toBe('PermissionedAssets-v01');
+    expect(findPackage(managed, 'PermissionedAssets-v01')?.key).toBe('permissionedassets-v01');
   });
 
   it('rejects ambiguous exact key matches from nested source dirs', (): void => {
@@ -76,9 +79,9 @@ describe('daml package discovery + prepare-build', (): void => {
 
   it('prepare-build copies packages into generated/build and writes multi-package.yaml', (): void => {
     const generated = prepareBuild({ rootDir });
-    expect(generated).toEqual(['WrappedAssets-v01', 'Test']);
+    expect(generated).toEqual(['PermissionedAssets-v01', 'Test']);
     expect(
-      existsSync(join(rootDir, 'generated', 'build', 'WrappedAssets-v01', 'daml', 'Main.daml'))
+      existsSync(join(rootDir, 'generated', 'build', 'PermissionedAssets-v01', 'daml', 'Main.daml'))
     ).toBe(true);
     expect(existsSync(join(rootDir, 'generated', 'build', 'Test', 'daml', 'Main.daml'))).toBe(true);
 
@@ -86,14 +89,14 @@ describe('daml package discovery + prepare-build', (): void => {
       join(rootDir, 'generated', 'build', 'multi-package.yaml'),
       'utf8'
     );
-    expect(buildManifest).toContain('WrappedAssets-v01');
+    expect(buildManifest).toContain('PermissionedAssets-v01');
     expect(buildManifest).toContain('Test');
 
     const testDamlYaml = readFileSync(
       join(rootDir, 'generated', 'build', 'Test', 'daml.yaml'),
       'utf8'
     );
-    expect(testDamlYaml).toContain('WrappedAssets-v01');
+    expect(testDamlYaml).toContain('PermissionedAssets-v01');
   });
 
   it('rewrites nested and prefix-sensitive dependency paths into generated sibling packages', (): void => {
@@ -164,9 +167,9 @@ describe('daml package discovery + prepare-build', (): void => {
     writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - ../../../.github\n`);
     expect(() => prepareBuild({ rootDir })).toThrow(/Unsafe/);
 
-    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - WrappedAssets-v01\n`);
+    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - PermissionedAssets-v01\n`);
     writeFileSync(
-      join(rootDir, 'WrappedAssets-v01', 'daml.yaml'),
+      join(rootDir, 'PermissionedAssets-v01', 'daml.yaml'),
       `sdk-version: 3.5.2\nname: ../../../.github\nsource: daml\nversion: 0.0.1\ndependencies: []\n`
     );
     expect(() => prepareBuild({ rootDir })).toThrow(/Unsafe/);
@@ -176,9 +179,9 @@ describe('daml package discovery + prepare-build', (): void => {
     writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - ../outside\n`);
     expect(() => discoverPackages(rootDir)).toThrow(/Unsafe/);
 
-    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - WrappedAssets-v01\n`);
+    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - PermissionedAssets-v01\n`);
     writeFileSync(
-      join(rootDir, 'WrappedAssets-v01', 'daml.yaml'),
+      join(rootDir, 'PermissionedAssets-v01', 'daml.yaml'),
       `sdk-version: 3.5.2\nname: ../escape\nsource: daml\nversion: 0.0.1\ndependencies: []\n`
     );
     expect(() => discoverPackages(rootDir)).toThrow(/Unsafe/);
