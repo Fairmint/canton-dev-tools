@@ -139,10 +139,10 @@ describe('updateGeneratedPackages', (): void => {
         })
       );
       updateGeneratedPackages({
-        rootPackageName: '@fairmint/wrapped-assets-daml-js',
+        rootPackageName: '@fairmint/permissioned-assets-daml-js',
         rootPackageVersion: '0.0.1',
         peerDependencies: { '@daml/types': '3.5.2', '@daml/ledger': '2.10.4' },
-        packages: [{ dir, publishedPackageName: '@fairmint/wrapped-assets-daml-js' }],
+        packages: [{ dir, publishedPackageName: '@fairmint/permissioned-assets-daml-js' }],
       });
       const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
         name: string;
@@ -151,7 +151,7 @@ describe('updateGeneratedPackages', (): void => {
         peerDependencies?: Record<string, string>;
         'peer-dependencies'?: unknown;
       };
-      expect(pkg.name).toBe('@fairmint/wrapped-assets-daml-js');
+      expect(pkg.name).toBe('@fairmint/permissioned-assets-daml-js');
       expect(pkg.version).toBe('0.0.1');
       expect(pkg.private).toBeUndefined();
       expect(pkg['peer-dependencies']).toBeUndefined();
@@ -174,19 +174,19 @@ describe('publish name helpers', (): void => {
     );
     expect(
       resolvePublishedPackageName({
-        rootPackageName: '@fairmint/wrapped-assets-daml-js',
+        rootPackageName: '@fairmint/permissioned-assets-daml-js',
         pkg: {
-          key: 'wrappedassets-v01',
-          name: 'WrappedAssets-v01',
-          darName: 'WrappedAssets-v01',
+          key: 'permissionedassets-v01',
+          name: 'PermissionedAssets-v01',
+          darName: 'PermissionedAssets-v01',
           version: '0.0.1',
-          sourceDir: 'WrappedAssets-v01',
-          buildDir: 'generated/build/WrappedAssets-v01',
+          sourceDir: 'PermissionedAssets-v01',
+          buildDir: 'generated/build/PermissionedAssets-v01',
         },
         suffixes: {},
         codegenPackageCount: 1,
       })
-    ).toBe('@fairmint/wrapped-assets-daml-js');
+    ).toBe('@fairmint/permissioned-assets-daml-js');
   });
 });
 

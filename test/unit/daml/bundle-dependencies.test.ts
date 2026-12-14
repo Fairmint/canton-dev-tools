@@ -146,7 +146,7 @@ describe('daml-js-bundle config', (): void => {
   });
 
   it('rejects unknown preset ids', (): void => {
-    expect(() => parseDamlJsBundleConfig({ presets: ['wrapped-assets'] }, 'test')).toThrow(
+    expect(() => parseDamlJsBundleConfig({ presets: ['permissioned-assets'] }, 'test')).toThrow(
       /Invalid test.presets\[0\]/
     );
   });

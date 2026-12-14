@@ -131,7 +131,7 @@ Run from a DAML multi-package repo root (`multi-package.yaml` + per-package `dam
 npx canton-dev-tools install-dpm-sdks
 npx canton-dev-tools prepare-build
 npx canton-dev-tools verify-dars
-npx canton-dev-tools backup-dar --package WrappedAssets-v01 --version 0.0.1
+npx canton-dev-tools backup-dar --package PermissionedAssets-v01 --version 0.0.1
 npx canton-dev-tools check-dar-version-policy --all
 npx canton-dev-tools check-dar-version-policy --extra-policy-paths scripts/codegen,libs/splice
 npx canton-dev-tools check-upgrade-compat
@@ -143,7 +143,7 @@ npx canton-dev-tools fix-splice-refs --target lib
 npx canton-dev-tools prepare-release --changelog-repo Fairmint/canton-assets
 ```
 
-`backup-dar` / version-policy / upgrade-compat skip `Test` packages by default. Pass `--package` with the daml.yaml name, source dir, or a fuzzy alias (e.g. `wrappedAssets`).
+`backup-dar` / version-policy / upgrade-compat skip `Test` packages by default. Pass `--package` with the daml.yaml name, source dir, or a fuzzy alias (e.g. `permissionedAssets`).
 
 ### `codegen-js` (Phase 1)
 
@@ -205,26 +205,26 @@ Example `daml-js-bundle.json` (assets-like shape; product names belong in the **
   },
   "rootIndex": {
     "outputDir": "lib",
-    "sourcePackage": { "namePrefix": "WrappedAssets" },
-    "copy": ["DA", "Splice", "__bundled__", "WrappedAssets"],
-    "namespaces": ["WrappedAssets", "DA", "Splice"],
+    "sourcePackage": { "namePrefix": "PermissionedAssets" },
+    "copy": ["DA", "Splice", "__bundled__", "PermissionedAssets"],
+    "namespaces": ["PermissionedAssets", "DA", "Splice"],
     "templateConstants": {
-      "WRAPPED_ASSETS_TEMPLATES": {
+      "PERMISSIONED_ASSETS_TEMPLATES": {
         "burnMintFactory": {
-          "from": "./WrappedAssets/BurnMint/module",
-          "binding": "WrappedAssetsBurnMintFactory"
+          "from": "./PermissionedAssets/BurnMint/module",
+          "binding": "PermissionedAssetsBurnMintFactory"
         },
         "burnOffer": {
-          "from": "./WrappedAssets/BurnOffer/module",
+          "from": "./PermissionedAssets/BurnOffer/module",
           "binding": "BurnOffer"
         },
-        "wrappedAsset": {
-          "from": "./WrappedAssets/Holding/module",
-          "binding": "WrappedAsset"
+        "permissionedAsset": {
+          "from": "./PermissionedAssets/Holding/module",
+          "binding": "PermissionedAsset"
         },
-        "frozenWrappedAsset": {
-          "from": "./WrappedAssets/Holding/module",
-          "binding": "FrozenWrappedAsset"
+        "frozenPermissionedAsset": {
+          "from": "./PermissionedAssets/Holding/module",
+          "binding": "FrozenPermissionedAsset"
         }
       }
     },
@@ -283,7 +283,7 @@ Optional publish suffixes in root `package.json` (multi-package repos):
   "cantonDevTools": {
     "codegenPublishSuffixes": {
       "OpenCapTableReports-v01": "reports",
-      "WrappedAssets-v01": null
+      "PermissionedAssets-v01": null
     }
   }
 }
