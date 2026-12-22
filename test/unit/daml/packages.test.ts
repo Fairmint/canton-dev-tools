@@ -116,7 +116,7 @@ describe('daml package discovery + prepare-build', (): void => {
     );
     writeFileSync(
       join(rootDir, 'OpenCapTable', 'daml.yaml'),
-      `sdk-version: 3.5.2\nname: OpenCapTable-v01\nsource: daml\nversion: 0.0.1\ndata-dependencies:\n  - ../OpenCapTable/.daml/dist/OpenCapTable-v01-0.0.1.dar\n`
+      `sdk-version: 3.5.2\nname: OpenCapTable-v01\nsource: daml\nversion: 0.0.1\ndependencies:\n  - ../OpenCapTable/.daml/dist/OpenCapTable-v01-0.0.1.dar\n`
     );
     for (const rel of [
       'group-a/token/daml/Main.daml',

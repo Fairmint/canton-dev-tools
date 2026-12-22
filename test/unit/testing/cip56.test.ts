@@ -87,7 +87,7 @@ describe('CIP-56 / CIP-112 Splice TestTokenV2 helpers', (): void => {
       admin: 'Admin::party',
       sender: 'Alice::party',
       receiver: 'Bob::party',
-      amount: 10,
+      amount: '10.0',
       inputHoldingCids: ['cid-holding-1'],
       requestedAt: '2026-01-01T00:00:00Z',
       executeBefore: '2026-01-08T00:00:00Z',
