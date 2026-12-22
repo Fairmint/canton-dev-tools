@@ -286,7 +286,7 @@ describe('bundleDependenciesForTarget', (): void => {
     try {
       scaffoldDependencyTemplates(root);
       const pkgDir = scaffoldGeneratedPackage(root);
-      // Place an amulet template that references v2 — must NOT trigger without willBundleAmulet.
+      // The amulet template references v2, but the package does not use amulet.
       writePair(
         join(root, 'generated/js/splice-amulet-0.1.19/lib/Splice/Amulet'),
         'module',
@@ -303,8 +303,6 @@ require('daml.js/splice-api-featured-app-v2-1.0.0');
       });
 
       expect(applied).toEqual(['da-internal-template']);
-      expect(applied).not.toContain('featured-app-v2');
-      expect(applied).not.toContain('amulet');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -313,7 +311,6 @@ require('daml.js/splice-api-featured-app-v2-1.0.0');
   it('does not rewrite or strip deps when preset source is missing', (): void => {
     const root = scaffoldRepo();
     try {
-      // Intentionally omit daml-stdlib-DA-Time-Types generated tree.
       scaffoldDependencyTemplates(root);
       rmSync(join(root, 'generated', 'js', 'daml-stdlib-DA-Time-Types-1.0.0'), {
         recursive: true,
@@ -330,13 +327,11 @@ require('daml.js/splice-api-featured-app-v2-1.0.0');
       });
 
       expect(applied).toEqual(['da-internal-template']);
-      expect(applied).not.toContain('da-time-types');
       expect(existsSync(join(pkgDir, 'lib/__bundled__/daml-stdlib-DA-Time-Types'))).toBe(false);
 
       const demoJs = readFileSync(join(pkgDir, 'lib/Demo/module.js'), 'utf8');
       expect(demoJs).toContain("require('daml.js/daml-stdlib-DA-Time-Types-1.0.0')");
       expect(demoJs).not.toContain('__bundled__/daml-stdlib-DA-Time-Types');
-      // Successful preset still rewrites.
       expect(demoJs).toContain('__bundled__/ghc-stdlib-DA-Internal-Template');
 
       const pkgJson = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')) as {
@@ -359,7 +354,7 @@ require('daml.js/splice-api-featured-app-v2-1.0.0');
       scaffoldDependencyTemplates(root);
       const pkgDir = scaffoldGeneratedPackage(root);
 
-      // Only materialize HoldingV1 — leave the other five token packages missing.
+      // Create only HoldingV1; the other five token packages stay missing.
       writePair(
         join(root, 'generated/js/splice-api-token-holding-v1-1.0.0/lib/Splice/Api/Token/HoldingV1'),
         'module',
@@ -419,7 +414,6 @@ exports.Demo = { holding: holding, burnMint: burnMint };
       expect(applied).toEqual(['splice-token-v1']);
       expect(existsSync(join(pkgDir, 'lib/Splice/Api/Token/HoldingV1/module.js'))).toBe(true);
       expect(existsSync(join(pkgDir, 'lib/__bundled__/splice-api-token-holding-v1'))).toBe(true);
-      // Missing packages must not get stub wrappers.
       expect(existsSync(join(pkgDir, 'lib/__bundled__/splice-api-token-burn-mint-v1'))).toBe(false);
       expect(existsSync(join(pkgDir, 'lib/Splice/Api/Token/BurnMintV1'))).toBe(false);
 
@@ -509,13 +503,12 @@ exports.Demo = { templateId: 'Demo:Demo:Demo' };
     const root = scaffoldRepo();
     try {
       scaffoldDependencyTemplates(root);
-      // Remove DA Time Types so postBundlePresets apply fails.
+      // Without DA Time Types, the postBundlePresets entry cannot apply.
       rmSync(join(root, 'generated', 'js', 'daml-stdlib-DA-Time-Types-1.0.0'), {
         recursive: true,
         force: true,
       });
       const pkgDir = scaffoldGeneratedPackage(root);
-      // Bundle only the template preset into the source package.
       bundleDependenciesForTarget({
         targetDir: pkgDir,
         generatedJsDir: join(root, 'generated', 'js'),
@@ -544,10 +537,8 @@ exports.Demo = { templateId: 'Demo:Demo:Demo' };
 
       expect(existsSync(join(root, 'lib/__bundled__/daml-stdlib-DA-Time-Types'))).toBe(false);
       const demoJs = readFileSync(join(root, 'lib/Demo/module.js'), 'utf8');
-      // Failed postBundlePreset must leave the original import intact.
       expect(demoJs).toContain("require('daml.js/daml-stdlib-DA-Time-Types-1.0.0')");
       expect(demoJs).not.toContain('__bundled__/daml-stdlib-DA-Time-Types');
-      // Previously bundled + copied preset may still be rewritten.
       expect(demoJs).toContain('__bundled__/ghc-stdlib-DA-Internal-Template');
     } finally {
       rmSync(root, { recursive: true, force: true });

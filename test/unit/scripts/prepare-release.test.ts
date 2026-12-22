@@ -33,26 +33,34 @@ describe('selectReleaseVersion', (): void => {
     expect(selectReleaseVersion('0.6.0', '0.5.23', withTakenVersions('0.6.0'))).toBe('0.6.1');
   });
 
-  it('patch-bumps when npm already has the package.json floor version', (): void => {
-    // Mirrors the first post-bootstrap publish: npm has 0.1.0, manifest still says 0.1.0.
-    expect(selectReleaseVersion('0.1.0', '0.1.0', withTakenVersions('0.1.0'))).toBe('0.1.1');
-  });
-
-  it('rejects non-exact semver before selecting a version', (): void => {
-    expect(parseVersion('01.2.3')).toBeNull();
+  it('rejects a version that is not exact semver', (): void => {
     expect(() => selectReleaseVersion('1..2', null, withTakenVersions())).toThrow(
       /Invalid version format/
     );
   });
+});
 
-  it('parses github repos whose names contain dots', (): void => {
+describe('parseVersion', (): void => {
+  it('accepts only exact x.y.z', (): void => {
+    for (const version of ['1e2.0.0', '01.2.3', '1..2', '1.2']) {
+      expect(parseVersion(version)).toBeNull();
+    }
+    expect(parseVersion('1.2.3')).toEqual({ major: 1, minor: 2, patch: 3 });
+  });
+});
+
+describe('parseChangelogRepo', (): void => {
+  it('reads owner/repo from repository objects and https or ssh URLs', (): void => {
+    expect(
+      parseChangelogRepo({ type: 'git', url: 'git+https://github.com/Fairmint/canton-assets.git' })
+    ).toBe('Fairmint/canton-assets');
     expect(parseChangelogRepo('https://github.com/acme/sdk.js.git')).toBe('acme/sdk.js');
+    expect(parseChangelogRepo('git@github.com:acme/sdk.js.git')).toBe('acme/sdk.js');
   });
 });
 
 describe('pickLatestSemver', (): void => {
   it('uses semver compare instead of lexicographic string sort', (): void => {
-    // Lexicographic sort would pick "0.9.0" over "0.10.0".
     expect(pickLatestSemver(['0.9.0', '0.10.0', '0.2.0'])).toBe('0.10.0');
   });
 

@@ -1,8 +1,4 @@
-/**
- * DAR version policy checker (candidate slots, deployment tags, lock immutability).
- *
- * Adapted from canton-assets (handles missing dars.lock at base ref).
- */
+/** DAR version policy checker (candidate slots, deployment tags, lock immutability). */
 
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -48,8 +44,8 @@ export interface CheckDarVersionPolicyOptions {
   packageKey?: string;
   /**
    * Extra relative prefixes that count as package input changes for auto-selection.
-   * When omitted (`undefined`), paths are loaded from package.json /
-   * `canton-daml-tooling.json`. Pass an explicit array (including `[]`) to override.
+   * An array, including `[]`, overrides the paths configured in package.json /
+   * `canton-daml-tooling.json`.
    */
   extraPolicyPaths?: string[];
 }
@@ -71,7 +67,6 @@ export function normalizeExtraPolicyWatchPaths(
     }
     const trimmed = raw.trim();
     if (!trimmed) continue;
-    // Config often uses directory prefixes with a trailing slash (`scripts/codegen/`).
     const withoutTrailingSlash = trimmed.replace(/\\/g, '/').replace(/\/+$/, '');
     if (!withoutTrailingSlash) {
       throw new Error(`Unsafe ${label}: ${raw}`);
@@ -81,7 +76,6 @@ export function normalizeExtraPolicyWatchPaths(
     if (!prefix) {
       throw new Error(`Unsafe ${label}: ${raw}`);
     }
-    // Ensure the normalized form still cannot escape (e.g. after collapsing `.`).
     assertSafeRelativePath(prefix, label);
     if (seen.has(prefix)) continue;
     seen.add(prefix);
@@ -327,8 +321,7 @@ function freshAndLockedEntry(
 
 /**
  * Select managed packages whose inputs changed vs `base`.
- * Extra watch prefixes (codegen, splice libs, …) count as shared package inputs —
- * a touch under any of them selects every managed package.
+ * A change under any extra watch prefix selects every managed package.
  */
 export function selectChangedPackages(
   rootDir: string,
@@ -700,7 +693,7 @@ export function runCheckDarVersionPolicyCli(args: string[] = process.argv.slice(
       }
       if (args[index] === '--package') options.packageKey = args[++index];
       if (args[index] === '--extra-policy-paths') {
-        // Value consumed by parseExtraPolicyPathsArg; skip the following token here.
+        // parseExtraPolicyPathsArg reads the value.
         index += 1;
       }
     }

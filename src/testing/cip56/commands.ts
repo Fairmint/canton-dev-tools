@@ -1,9 +1,4 @@
-/**
- * Unit-testable JSON command builders for the Splice TestTokenV2 CIP-56 / CIP-112 path.
- *
- * These produce Ledger JSON API create / exercise payloads. Orchestration (upload, vet,
- * party allocation, submit) stays in scripts / integration tests.
- */
+/** Ledger JSON API command builders for Splice TestTokenV2 (CIP-56 / CIP-112). */
 
 import {
   emptyExtraArgs,
@@ -111,11 +106,11 @@ export interface BuildTransferFactoryTransferParams {
   instrumentId?: string;
   meta?: Record<string, string>;
   extraArgs?: Cip56ExtraArgs;
-  /** Exercise via the V2 TransferFactory interface id (default) or the TokenRules template id. */
+  /** When false, exercise via the TokenRules template id instead of the V2 interface id. */
   useInterfaceId?: boolean;
 }
 
-/** Build CIP-112 V2 TransferFactory_Transfer choice args / exercise command. */
+/** Exercise CIP-112 V2 TransferFactory_Transfer. `actors` defaults to the sender. */
 export function buildTransferFactoryTransferCommand(
   params: BuildTransferFactoryTransferParams
 ): LedgerExerciseCommand {
@@ -152,7 +147,7 @@ export interface BuildTransferInstructionAcceptParams {
   extraArgs?: Cip56ExtraArgs;
 }
 
-/** Build CIP-112 V2 TransferInstruction_Accept exercise command. */
+/** Exercise CIP-112 V2 TransferInstruction_Accept. */
 export function buildTransferInstructionAcceptCommand(
   params: BuildTransferInstructionAcceptParams
 ): LedgerExerciseCommand {

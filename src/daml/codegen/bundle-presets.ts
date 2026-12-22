@@ -1,8 +1,6 @@
 /**
  * Built-in stdlib / Splice dependency presets for DAML→JS bundling.
- *
- * Product packages (PermissionedAssets, OCP, NFT, …) are never named here — consumers
- * select presets via `daml-js-bundle.json`.
+ * Never name product packages here; consumers select presets in `daml-js-bundle.json`.
  */
 
 import * as fs from 'node:fs';
@@ -98,22 +96,17 @@ function copyModuleTreeOrWarn(sourceDir: string, destDir: string, label: string)
 
 export interface BundlePresetDefinition {
   id: BundlePresetId;
-  /** Import strings used for detection + package.json cleanup. */
+  /** Import strings used for detection. */
   importSpecs: (pins: BundlePins) => string[];
   /** Absolute paths under targetDir that count as "already bundled" for detection. */
   detectionTargets: (targetDir: string) => string[];
   /** Artifact dirs cleared before detection (subset of getBundledArtifactDirs). */
   clearDirs?: (targetDir: string) => string[];
-  /**
-   * Whether this preset should apply. Default: detect via importSpecs/detectionTargets.
-   * Special cases (featured-app-v2, always-on da-internal-template) override.
-   */
+  /** Overrides whether this preset applies. Default: `detected`. */
   shouldApply?: (ctx: BundleApplyContext, detected: boolean) => boolean;
   /**
-   * Materialize bundled sources into the target package.
-   * Return `true` only when the preset tree is ready for import rewrite /
-   * package.json cleanup. Return `false` when required generated sources are
-   * missing so callers leave original imports and dependencies intact.
+   * Copy bundled sources into the target package. Return `false` when required generated
+   * sources are missing, so callers leave the original imports and dependencies intact.
    */
   apply: (ctx: BundleApplyContext) => boolean;
   rewriteRules: (targetDir: string, pins: BundlePins) => GeneratedImportRewriteRule[];
@@ -586,7 +579,7 @@ export declare const DA: { Set: { Types: typeof Types } };
         );
       }
 
-      // Only emit wrappers for packages that actually landed — rewriteRules filters the same way.
+      // Wrap only the copied packages; rewriteRules filters the same way.
       for (const pkg of copied) {
         const relPath = `../../Splice/Api/Token/${pkg.wrapperKey}`;
         ensureWrapper(
@@ -664,7 +657,7 @@ export declare const Splice: { TokenStandard: typeof TokenStandard };
   },
 };
 
-/** Stable apply order matching the historical assets pipeline. */
+/** Presets are applied in this order, whatever order the config lists them in. */
 export const BUNDLE_PRESET_APPLY_ORDER: BundlePresetId[] = [
   'da-internal-template',
   'featured-app-v1',

@@ -1,5 +1,3 @@
-/** Shared DAML multi-package tooling for Fairmint Canton repos. */
-
 export * from './types';
 export * from './packages';
 export * from './dar-utils';

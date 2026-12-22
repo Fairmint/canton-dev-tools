@@ -1,8 +1,4 @@
-/**
- * Config-driven dependency bundling for generated DAML→JS packages.
- *
- * Ports the canton-assets bundling engine without hardcoding product package names.
- */
+/** Config-driven dependency bundling for generated DAML→JS packages. */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -36,7 +32,7 @@ export interface BundleDependenciesOptions {
   configPath?: string;
   /** Override packages to process (absolute generated package dirs). */
   packageDirs?: string[];
-  /** Force-apply these presets (skip detection). Used by create-root-index post-steps. */
+  /** Apply these presets without detection. */
   forcePresets?: BundlePresetId[];
   /** Target package roots (default: discovered codegen packages). */
   targetDirs?: string[];
@@ -206,7 +202,7 @@ export function bundleDependenciesForTarget(options: {
   generatedJsDir: string;
   pins: BundlePins;
   presets: BundlePresetId[];
-  /** When set, skip detection and always apply these presets. */
+  /** Apply these presets without detection. */
   forcePresets?: BundlePresetId[];
   /** Clear stale bundled artifacts before detecting (default true). */
   clearFirst?: boolean;
@@ -233,7 +229,6 @@ export function bundleDependenciesForTarget(options: {
     ? packageHasDependencyReference(
         targetDir,
         amuletPreset.importSpecs(options.pins),
-        // Amulet detection historically used lib/ as the relative target marker.
         amuletPreset.detectionTargets(targetDir)
       )
     : false;
@@ -273,8 +268,7 @@ export function bundleDependenciesForTarget(options: {
       pins: options.pins,
       willBundleAmulet,
     });
-    // Skip rewrite + dep removal when apply could not materialize sources —
-    // otherwise imports would point at missing __bundled__ paths.
+    // Without the sources, rewritten imports would point at missing __bundled__ paths.
     if (!materialized) {
       console.log(
         `⚠️  Skipping rewrite/cleanup for preset ${preset.id}: generated dependency tree missing`
@@ -282,8 +276,8 @@ export function bundleDependenciesForTarget(options: {
       continue;
     }
     applied.push(preset.id);
-    // Derive cleanup keys from rewrite rules so partial presets (e.g. splice-token-v1)
-    // only strip deps for packages that actually materialized.
+    // Take the dependency keys from the rewrite rules so a partial preset (e.g. splice-token-v1)
+    // only strips packages that were copied.
     const rules = preset.rewriteRules(targetDir, options.pins);
     rewriteRules.push(...rules);
     packageJsonDeps.push(...rules.flatMap((rule) => rule.importPaths));
@@ -350,7 +344,7 @@ export function bundleDependencies(options: BundleDependenciesOptions): {
   return { config, processed, applied };
 }
 
-/** Force-apply presets into an existing package/repo root (used by create-root-index). */
+/** Apply presets to an existing package or repo root without detection or cleanup. */
 export function applyBundlePresets(options: {
   targetDir: string;
   generatedJsDir: string;

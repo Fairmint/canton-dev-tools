@@ -38,7 +38,7 @@ export function discoverCodegenPackages(
   const result: CodegenPackageConfig[] = [];
 
   for (const pkg of packages) {
-    // Prefer prepared build copy (output-directory already rewritten); fall back to source.
+    // Prefer the prepared build copy, whose output-directory is already rewritten.
     const buildDamlYaml = path.join(rootDir, pkg.buildDir, 'daml.yaml');
     const sourceDamlYaml = path.join(rootDir, pkg.sourceDir, 'daml.yaml');
     const damlYamlPath = fs.existsSync(buildDamlYaml) ? buildDamlYaml : sourceDamlYaml;
@@ -70,11 +70,11 @@ export function discoverCodegenPackages(
 }
 
 /**
- * Resolve published npm name for a codegen package.
+ * Build the published npm name for a codegen package.
  *
- * - `publishNameSuffix: null` → root package name
- * - `publishNameSuffix: 'reports'` → `${root}-reports`
- * - omitted → root package name when only one codegen package; otherwise `${root}-${key}`
+ * - `suffix: null` → root package name
+ * - `suffix: 'reports'` → `${root}-reports`
+ * - `suffix: undefined` → `${root}-${fallbackKey}`, or the root name without a `fallbackKey`
  */
 export function buildPublishedPackageName(
   rootPackageName: string,
@@ -103,6 +103,7 @@ export function readCodegenPublishSuffixes(rootDir: string): CodegenPublishSuffi
   return packageJson.cantonDevTools?.codegenPublishSuffixes ?? {};
 }
 
+/** A configured suffix wins; otherwise a single codegen package publishes as the root name. */
 export function resolvePublishedPackageName(options: {
   rootPackageName: string;
   pkg: PackageConfig;
@@ -116,7 +117,6 @@ export function resolvePublishedPackageName(options: {
   if (Object.prototype.hasOwnProperty.call(suffixes, pkg.key)) {
     return buildPublishedPackageName(rootPackageName, suffixes[pkg.key]);
   }
-  // Single codegen package (canton-assets / ocp): publish as the root package name.
   if (codegenPackageCount === 1) {
     return rootPackageName;
   }

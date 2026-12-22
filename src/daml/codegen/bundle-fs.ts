@@ -1,5 +1,3 @@
-/** Shared filesystem helpers for DAML→JS bundling / root-index merge. */
-
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 

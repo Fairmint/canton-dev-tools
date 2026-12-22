@@ -47,21 +47,23 @@ describe('checkUpgradeCompatibility', (): void => {
     rmSync(rootDir, { recursive: true, force: true });
   });
 
-  it('fails when every managed package is skipped for missing built DARs', (): void => {
-    const logged: string[] = [];
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-      logged.push(args.map(String).join(' '));
-    });
+  /** Asserts that the check fails and logs `reason`. */
+  function expectUpgradeFailure(reason: RegExp): void {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     try {
       expect(() => checkUpgradeCompatibility({ rootDir })).toThrow(
         /Upgrade compatibility check failed/
       );
-      expect(logged.join('\n')).toMatch(/no built DAR found/);
+      expect(errorSpy.mock.calls.flat().join('\n')).toMatch(reason);
     } finally {
       errorSpy.mockRestore();
       logSpy.mockRestore();
     }
+  }
+
+  it('fails when every managed package is skipped for missing built DARs', (): void => {
+    expectUpgradeFailure(/no built DAR found/);
   });
 
   it('fails when only some managed packages are missing built DARs', (): void => {
@@ -89,20 +91,7 @@ describe('checkUpgradeCompatibility', (): void => {
       },
     });
 
-    const logged: string[] = [];
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-      logged.push(args.map(String).join(' '));
-    });
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    try {
-      expect(() => checkUpgradeCompatibility({ rootDir })).toThrow(
-        /Upgrade compatibility check failed/
-      );
-      expect(logged.join('\n')).toMatch(/PermissionedAssets-v01: no built DAR found/);
-    } finally {
-      errorSpy.mockRestore();
-      logSpy.mockRestore();
-    }
+    expectUpgradeFailure(/PermissionedAssets-v01: no built DAR found/);
   });
 
   it('rejects non-semver versions in dars.lock when selecting upgrade baselines', (): void => {
@@ -149,7 +138,7 @@ describe('checkUpgradeCompatibility', (): void => {
       join(rootDir, 'dars', 'PermissionedAssets-v01', '0.0.2', 'PermissionedAssets-v01.dar'),
       currentBytes
     );
-    // 0.0.1 is in the lock but intentionally absent from dars/
+    // 0.0.1 is in the lock but absent from dars/.
     saveDarsLock(rootDir, {
       version: 1,
       packages: {
@@ -170,22 +159,9 @@ describe('checkUpgradeCompatibility', (): void => {
       },
     });
 
-    const logged: string[] = [];
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-      logged.push(args.map(String).join(' '));
-    });
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    try {
-      expect(() => checkUpgradeCompatibility({ rootDir })).toThrow(
-        /Upgrade compatibility check failed/
-      );
-      expect(logged.join('\n')).toMatch(
-        /Baseline backup missing on disk: PermissionedAssets-v01\/0\.0\.1\/PermissionedAssets-v01\.dar/
-      );
-    } finally {
-      errorSpy.mockRestore();
-      logSpy.mockRestore();
-    }
+    expectUpgradeFailure(
+      /Baseline backup missing on disk: PermissionedAssets-v01\/0\.0\.1\/PermissionedAssets-v01\.dar/
+    );
   });
 
   it('fails when the committed current backup exists but does not match dars.lock', (): void => {
@@ -212,20 +188,7 @@ describe('checkUpgradeCompatibility', (): void => {
       },
     });
 
-    const logged: string[] = [];
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-      logged.push(args.map(String).join(' '));
-    });
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    try {
-      expect(() => checkUpgradeCompatibility({ rootDir })).toThrow(
-        /Upgrade compatibility check failed/
-      );
-      expect(logged.join('\n')).toMatch(/Baseline backup failed integrity check/);
-    } finally {
-      errorSpy.mockRestore();
-      logSpy.mockRestore();
-    }
+    expectUpgradeFailure(/Baseline backup failed integrity check/);
   });
 });
 
@@ -251,10 +214,9 @@ describe('checkDarVersionPolicy --package', (): void => {
   });
 
   it('honors --package outside deployment mode instead of silently using changed detection', (): void => {
-    // No file changes vs HEAD → without --package this early-returns.
+    // Nothing changed, so without --package no package is selected.
     expect(() => checkDarVersionPolicy({ rootDir, base: 'HEAD' })).not.toThrow();
 
-    // With --package, the named package is selected and validated.
     expect(() =>
       checkDarVersionPolicy({ rootDir, base: 'HEAD', packageKey: 'PermissionedAssets-v01' })
     ).toThrow(/Current package is not backed up/);
@@ -433,7 +395,7 @@ describe('dar version policy extra watch paths', (): void => {
     expect(parseExtraPolicyPathsArg(['--extra-policy-paths=a,b'])).toEqual(['a', 'b']);
   });
 
-  it('selects packages for codegen-only diffs when scripts/codegen is watched', (): void => {
+  it('selects every package for a diff under a watched path, from options or config', (): void => {
     const base = baseSha();
     commitPath('scripts/codegen/generate-captable.ts', 'export {};\n');
 
@@ -452,26 +414,10 @@ describe('dar version policy extra watch paths', (): void => {
     expect(() =>
       checkDarVersionPolicy({ rootDir, base, extraPolicyPaths: ['scripts/codegen'] })
     ).toThrow(/Current package is not backed up/);
-  });
-
-  it('selects packages for libs-only diffs when libs/splice is watched', (): void => {
-    const base = baseSha();
-    commitPath('libs/splice/daml/dars/splice-amulet-0.1.16.dar', 'dar-bytes');
-
-    const packages = discoverManagedPackages(rootDir);
-    const lock = loadDarsLock(rootDir);
-    expect(
-      selectChangedPackages(rootDir, base, lock, lock, packages, []).map((pkg) => pkg.name)
-    ).toEqual([]);
-    expect(
-      selectChangedPackages(rootDir, base, lock, lock, packages, ['libs/splice']).map(
-        (pkg) => pkg.name
-      )
-    ).toEqual(['PermissionedAssets-v01']);
 
     writeFileSync(
       join(rootDir, 'canton-daml-tooling.json'),
-      JSON.stringify({ darVersionPolicyWatchPaths: ['libs/splice/'] })
+      JSON.stringify({ darVersionPolicyWatchPaths: ['scripts/codegen/'] })
     );
     expect(() => checkDarVersionPolicy({ rootDir, base })).toThrow(
       /Current package is not backed up/

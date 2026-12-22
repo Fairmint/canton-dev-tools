@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { getErrorMessage } from '../types';
 import { collectGeneratedOutputFiles } from './generated-output-helpers';
 
-/** Default unresolved-import patterns (assets / daml.js + @fairmint npm-scope). */
+/** `daml.js` imports and `@fairmint`-scoped codegen imports. */
 export const DEFAULT_UNRESOLVED_IMPORT_PATTERNS: readonly RegExp[] = [
   /require\(['"]@?daml\.js\/[^'"]+['"]\)/g,
   /from ['"]@?daml\.js\/[^'"]+['"]/g,
@@ -11,7 +11,7 @@ export const DEFAULT_UNRESOLVED_IMPORT_PATTERNS: readonly RegExp[] = [
   /from ['"]@fairmint\/(?:splice-|ghc-stdlib-|daml-stdlib-|daml-prim-)[^'"]+['"]/g,
 ];
 
-/** daml.js-only patterns (repos that do not use npm-scope: fairmint). */
+/** `daml.js` imports only, for repos that do not use `npm-scope: fairmint`. */
 export const DAML_JS_UNRESOLVED_IMPORT_PATTERNS: readonly RegExp[] = [
   /require\(['"]@?daml\.js\/[^'"]+['"]\)/g,
   /from ['"]@?daml\.js\/[^'"]+['"]/g,
@@ -25,9 +25,9 @@ export interface UnresolvedImportIssue {
 export interface VerifyPackageImportsOptions {
   /** Directory to scan (typically repo `lib/`). */
   libDir: string;
-  /** Override forbidden unresolved import patterns. */
+  /** Default {@link DEFAULT_UNRESOLVED_IMPORT_PATTERNS}. */
   unresolvedPatterns?: readonly RegExp[];
-  /** When false, do not throw / exit — just return issues. Default true for CLI. */
+  /** When false, return the issues instead of throwing (default true). */
   throwOnIssues?: boolean;
 }
 

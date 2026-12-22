@@ -521,9 +521,9 @@ localnet_module_from_splice() {
   [[ -n "$(splice_localnet_module_version)" ]]
 }
 
-# cn-quickstart's LocalNet module lags Splice releases, and Splice rejects configs written for an
-# older release at startup. Replace it with the LocalNet module Splice ships at the same tag as the
-# images, keeping cn-quickstart's Keycloak module and env wiring around it.
+# Splice rejects configs written for an older release, and cn-quickstart's LocalNet module lags
+# Splice. Replace it with the module Splice ships at the same tag as the images, keeping
+# cn-quickstart's Keycloak module and env wiring.
 ensure_splice_localnet_module() {
   local module_dir=""
   local tmp=""
@@ -756,10 +756,8 @@ quickstart_party_hint() {
 }
 
 # Writes the four profile keys that cn-quickstart's `make setup` (`./gradlew configureProfiles`)
-# would write, with the answers this script always gave it. `make setup` only edits .env.local,
-# but it has to download Gradle and resolve plugins from plugins.gradle.org / Maven Central first,
-# and those registries rate-limit shared CI runners (HTTP 429). Writing the file directly keeps
-# `start` free of public build registries.
+# would write. Do not call `make setup` here: it downloads Gradle and plugins from public
+# registries that rate-limit shared CI runners (HTTP 429).
 run_quickstart_setup() {
   local auth_mode=""
   local env_file="${QUICKSTART_DIR}/.env.local"

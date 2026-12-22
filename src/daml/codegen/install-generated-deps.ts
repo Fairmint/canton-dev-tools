@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { getErrorMessage, type PackageJson } from '../types';
 
 export interface InstallGeneratedDepsOptions {
-  /** Absolute path to `generated/js` (or equivalent). */
+  /** Path to `generated/js` (or equivalent). */
   generatedJsDir: string;
   /** npm argv after `npm` (default: `install --no-package-lock --silent`). */
   npmInstallArgs?: string[];

@@ -1,7 +1,5 @@
 /**
  * Back up the current candidate DAR. Undeployed candidates are mutable; tag- or marker-deployed backups are not.
- *
- * Adapted from canton-assets (handles missing dars.lock at origin/main).
  */
 
 import { execFileSync } from 'node:child_process';

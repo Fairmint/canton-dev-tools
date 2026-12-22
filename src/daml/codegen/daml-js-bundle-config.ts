@@ -1,5 +1,5 @@
 /**
- * Consumer config for Phase 2 DAML→JS bundling / root-index merge.
+ * Consumer config for DAML→JS bundling and the root-index merge.
  *
  * Resolution order:
  * 1. `--config` / `options.configPath`
@@ -29,7 +29,7 @@ export interface DamlJsBundlePins {
 export interface RootIndexTemplateEntry {
   /** Relative module path from output lib (e.g. `./PermissionedAssets/Holding/module`). */
   from: string;
-  /** Exported binding on that module (e.g. `PermissionedAsset`). */
+  /** Exported binding, e.g. `PermissionedAsset`. */
   binding: string;
   /** Property to expose (default `templateId`). */
   field?: string;
@@ -47,8 +47,7 @@ export interface RootIndexSourcePackage {
 export interface RootIndexConfig {
   /**
    * Output directory relative to repo root (default `lib`).
-   * Must be a safe relative path whose basename is `lib` — bundle presets and
-   * import rewrites assume a `<packageRoot>/lib` layout.
+   * The basename must be `lib`: presets and rewrites assume a `<packageRoot>/lib` layout.
    */
   outputDir?: string;
   /** Which codegen package supplies the primary tree. */
@@ -57,14 +56,11 @@ export interface RootIndexConfig {
   copy: string[];
   /** Namespace exports written into `outputDir/index.{js,d.ts}` (order preserved). */
   namespaces: string[];
-  /**
-   * Optional frozen template-id constant maps written into the root index.
-   * Keys are export names (e.g. `PERMISSIONED_ASSETS_TEMPLATES`).
-   */
+  /** Template-id constant maps for the root index, keyed by export name. */
   templateConstants?: Record<string, Record<string, RootIndexTemplateEntry>>;
   /**
-   * Presets to force-apply after the merge (target = repo root).
-   * Useful when the merged tree needs token/DA modules not present on the source package alone.
+   * Presets to apply to the merged output without detection, for token/DA modules that the
+   * source package lacks.
    */
   postBundlePresets?: BundlePresetId[];
   /** Rewrite remaining daml.js/@fairmint imports onto `__bundled__` (default true). */
@@ -82,7 +78,7 @@ export interface DamlJsBundleConfigFile {
   presets?: BundlePresetId[];
   /** Version pins for floating Splice packages. */
   pins?: DamlJsBundlePins;
-  /** Merged published `lib/` configuration (create-root-index). */
+  /** Merged `lib/` configuration; required by create-root-index. */
   rootIndex?: RootIndexConfig;
 }
 
@@ -229,7 +225,6 @@ function parseRootIndex(raw: unknown, label: string): RootIndexConfig {
     }
     assertSafeRelativePath(outputDirRaw, `${label}.outputDir`);
     outputDir = normalizeRelativePath(outputDirRaw);
-    // Bundle presets / import rewrites resolve targets under `<packageRoot>/lib/`.
     if (path.basename(outputDir) !== 'lib') {
       throw new Error(
         `${label}.outputDir must resolve to a directory named "lib" ` +
@@ -307,8 +302,8 @@ function readJsonFile(filePath: string): unknown {
 }
 
 /**
- * Resolve which config file (or inline package.json object) to load.
- * Returns null when nothing is configured (callers may use defaults).
+ * Resolve which config file or inline package.json object to load.
+ * Returns null when nothing is configured.
  */
 export function resolveDamlJsBundleConfigSource(
   rootDir: string,
@@ -381,7 +376,7 @@ export function resolveDamlJsBundleConfig(options: {
   const absoluteGeneratedJsDir = resolveContainedPath(rootDir, generatedJsDir, 'generatedJsDir');
 
   const presets = parsed.presets ?? [...BUNDLE_PRESET_IDS];
-  // Always include da-internal-template first.
+  // da-internal-template is always applied, so add it when omitted.
   const orderedPresets: BundlePresetId[] = [];
   if (!presets.includes('da-internal-template')) {
     orderedPresets.push('da-internal-template');

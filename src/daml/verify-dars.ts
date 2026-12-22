@@ -1,6 +1,4 @@
-/**
- * Verify DAR integrity: checks that all DAR files in dars/ match hashes in dars.lock.
- */
+/** Checks that every DAR in dars/ matches its dars.lock entry. */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -183,7 +181,7 @@ export function runVerifyDarsCli(options: VerifyDarsOptions): void {
     return;
   }
 
-  // Missing tracked DARs are always fatal — --update cannot recreate them.
+  // Missing DARs stay fatal with --update, which cannot recreate them.
   if (hasErrors) {
     console.error(`\n${'─'.repeat(60)}`);
     console.error(`\n❌ Verification failed with ${result.errors.length} error(s)\n`);

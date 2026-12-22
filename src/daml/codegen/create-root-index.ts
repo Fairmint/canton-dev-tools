@@ -1,8 +1,6 @@
 /**
- * Config-driven merged root `lib/` builder for published DAML→JS packages.
- *
- * Product-specific exports / template constants come from `daml-js-bundle.json`
- * (`rootIndex`); this engine never hardcodes package product names.
+ * Builds the merged root `lib/` for published DAML→JS packages.
+ * Product-specific exports and template constants come from `rootIndex` in `daml-js-bundle.json`.
  */
 
 import * as fs from 'node:fs';
@@ -158,11 +156,9 @@ ${dtsConstants.declarations.join('\n')}
 }
 
 /**
- * Patch daml.js / @fairmint / @daml.js imports onto `__bundled__` wrappers
- * using the same rewrite rules as bundle-dependencies.
+ * Rewrite daml.js / @fairmint / @daml.js imports onto `__bundled__` wrappers.
  *
- * `destLib` must be a directory named `lib`: preset rewrite rules resolve
- * targets under `<packageRoot>/lib/…`, so the package root is `dirname(destLib)`.
+ * @throws If `destLib` is not named `lib`: rewrite rules resolve under `<packageRoot>/lib/`.
  */
 export function patchBundledDependencyImports(
   destLib: string,
@@ -244,7 +240,6 @@ export function createRootIndex(options: CreateRootIndexOptions): {
   writeRootIndexFiles(destLib, rootIndex.namespaces, rootIndex.templateConstants);
 
   const postPresets = rootIndex.postBundlePresets ?? [];
-  // Only presets that actually materialized are safe to rewrite onto __bundled__.
   const appliedPostPresets =
     postPresets.length > 0
       ? applyBundlePresets({
@@ -257,9 +252,8 @@ export function createRootIndex(options: CreateRootIndexOptions): {
 
   const shouldPatch = rootIndex.patchBundledImports ?? true;
   if (shouldPatch) {
-    // config.presets are expected from an earlier bundle-dependencies + copy step;
-    // only rewrite when their bundled artifacts are present. postBundlePresets only
-    // rewrite when applyBundlePresets reported success (same gate as bundleDependenciesForTarget).
+    // Rewrite only presets whose bundled artifacts exist: config.presets come from the copied
+    // package, postBundlePresets count only when applyBundlePresets applied them.
     const candidatePresets = [...new Set([...config.presets, ...appliedPostPresets])];
     const presetsToPatch = candidatePresets.filter((id) =>
       BUNDLE_PRESETS[id].detectionTargets(packageRoot).some((target) => fs.existsSync(target))

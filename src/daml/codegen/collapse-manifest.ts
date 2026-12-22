@@ -3,7 +3,7 @@
  * `.js` / `.d.ts` pairs into extensionless entries.
  */
 
-/** Pure helper: collapse a list of package file paths. */
+/** @throws If `lines` has no non-blank entry. */
 export function collapseManifestLines(lines: readonly string[]): string[] {
   const normalized = lines.map((line) => line.trim()).filter((line) => line.length > 0);
 
@@ -25,7 +25,6 @@ export function collapseManifestLines(lines: readonly string[]): string[] {
     if (file.endsWith('.d.ts')) {
       const base = file.slice(0, -'.d.ts'.length);
       const jsCounterpart = `${base}.js`;
-      // Only collapse when the matching .js / .d.ts pair both exist.
       if (filesToKeep.has(jsCounterpart)) {
         collapsedFiles.add(base);
       } else {
@@ -47,7 +46,7 @@ export function collapseManifestLines(lines: readonly string[]): string[] {
   return Array.from(collapsedFiles).sort();
 }
 
-/** CLI-style entry: read stdin lines and print the collapsed manifest. */
+/** Collapse a newline-separated manifest. */
 export function collapseManifestFromStdin(input: string): string {
   const lines = input.trim().split('\n');
   return collapseManifestLines(lines).join('\n');

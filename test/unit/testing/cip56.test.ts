@@ -1,11 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import {
   ACCOUNT_CONFIGS_CONTEXT_KEY,
-  SPLICE_TEST_TOKEN_V2_INSTRUMENT_ID,
-  SPLICE_TEST_TOKEN_V2_PACKAGE_ID,
-  SPLICE_TEST_TOKEN_V2_SHA256,
   TOKEN_RULES_CONTEXT_KEY,
   TOKEN_RULES_TEMPLATE_ID,
   TRANSFER_FACTORY_INTERFACE_ID,
@@ -24,63 +18,7 @@ import {
   toExerciseCommand,
 } from '../../../src/testing';
 
-const REPO_ROOT = resolve(__dirname, '../../..');
-
-/**
- * Mirrors scripts/check-package-artifacts.ts forbiddenPackagePathReason so unit CI
- * catches regressions without invoking npm pack on every jest run.
- */
-function forbiddenPackagePathReason(packagePath: string): string | null {
-  if (packagePath.endsWith('.dar')) return 'DAML DAR files are not runtime package artifacts';
-  if (packagePath === 'fixtures' || packagePath.startsWith('fixtures/')) {
-    return 'internal fixtures (including DAR lifecycle sources) must not be published';
-  }
-  if (packagePath === 'internal' || packagePath.startsWith('internal/')) {
-    return 'internal CI-only assets must not be published';
-  }
-  if (packagePath === 'libs' || packagePath.startsWith('libs/')) {
-    return 'submodules under libs/ must not be published';
-  }
-  if (packagePath === 'node_modules' || packagePath.startsWith('node_modules/')) {
-    return 'node_modules must not be published';
-  }
-  if (packagePath === 'core' || packagePath.startsWith('core.')) {
-    return 'crash dumps must not be published';
-  }
-  return null;
-}
-
 describe('CIP-56 / CIP-112 Splice TestTokenV2 helpers', (): void => {
-  it('pins the expected DAR SHA-256 and package id constants', (): void => {
-    expect(SPLICE_TEST_TOKEN_V2_SHA256).toBe(
-      '43fcf2fcf4e84861501a0c00e8550e2863e1aad553b1fb772ee8aa7bca7fd245'
-    );
-    expect(SPLICE_TEST_TOKEN_V2_PACKAGE_ID).toBe(
-      'a38a96b6f46c14c599b2763bc4fc68911a9cada90f89c599a1401e8e3df685e1'
-    );
-    expect(SPLICE_TEST_TOKEN_V2_INSTRUMENT_ID).toBe('X2');
-  });
-
-  it('documents that pack:check forbids fixtures/** and *.dar', (): void => {
-    expect(forbiddenPackagePathReason('fixtures/splice-test-token-v2/README.md')).toMatch(
-      /fixtures/
-    );
-    expect(
-      forbiddenPackagePathReason('fixtures/splice-test-token-v2/splice-test-token-v2-1.0.0.dar')
-    ).toMatch(/DAR/);
-    expect(forbiddenPackagePathReason('splice-test-token-v2-1.0.0.dar')).toMatch(/DAR/);
-
-    const checker = readFileSync(resolve(REPO_ROOT, 'scripts/check-package-artifacts.ts'), 'utf8');
-    expect(checker).toContain("packagePath === 'fixtures'");
-    expect(checker).toContain("packagePath.startsWith('fixtures/')");
-    expect(checker).toContain(".endsWith('.dar')");
-
-    const pkg = JSON.parse(readFileSync(resolve(REPO_ROOT, 'package.json'), 'utf8')) as {
-      files: string[];
-    };
-    expect(pkg.files.join('\n')).not.toMatch(/fixtures|\.dar/);
-  });
-
   it('builds provider-less accounts and AccountConfig records', (): void => {
     expect(providerLessAccount('Alice::party')).toEqual({
       owner: 'Alice::party',
@@ -149,7 +87,7 @@ describe('CIP-56 / CIP-112 Splice TestTokenV2 helpers', (): void => {
       admin: 'Admin::party',
       sender: 'Alice::party',
       receiver: 'Bob::party',
-      amount: 10,
+      amount: '10.0',
       inputHoldingCids: ['cid-holding-1'],
       requestedAt: '2026-01-01T00:00:00Z',
       executeBefore: '2026-01-08T00:00:00Z',
@@ -158,7 +96,12 @@ describe('CIP-56 / CIP-112 Splice TestTokenV2 helpers', (): void => {
     expect(transfer.templateId).toBe(TRANSFER_FACTORY_INTERFACE_ID);
     expect(transfer.choice).toBe('TransferFactory_Transfer');
     expect(transfer.choiceArgument['actors']).toEqual(['Alice::party']);
-    expect((transfer.choiceArgument['transfer'] as { amount: string }).amount).toBe('10');
+    expect(transfer.choiceArgument['transfer']).toMatchObject({
+      sender: providerLessAccount('Alice::party'),
+      receiver: providerLessAccount('Bob::party'),
+      instrumentId: spliceTestTokenV2Instrument('Admin::party'),
+      amount: '10',
+    });
 
     const fractionalTransfer = buildTransferFactoryTransferCommand({
       transferFactoryContractId: 'cid-rules',
@@ -202,6 +145,17 @@ describe('CIP-56 / CIP-112 Splice TestTokenV2 helpers', (): void => {
         meta: { values: {} },
       })
     ).toEqual({ type: 'Pending', transferInstructionCid: 'cid-direct' });
+
+    expect(
+      parseTransferInstructionResult({
+        output: {
+          tag: 'TransferInstructionResult_Pending',
+          value: { transferInstructionCid: 'cid-pending' },
+        },
+        senderChangeCids: [],
+        meta: { values: {} },
+      })
+    ).toEqual({ type: 'Pending', transferInstructionCid: 'cid-pending' });
 
     const create = buildTokenRulesCreateCommand({ admin: 'Admin::party' });
     expect(toCreateCommand(create)).toEqual({

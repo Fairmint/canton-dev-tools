@@ -10,20 +10,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
-# OIDC trusted publishing on npmjs.com:
-#   https://www.npmjs.com/package/@fairmint/canton-dev-tools/access (Trusted Publisher section)
-#   — or create the package first via "Add Trusted Publisher" on the @fairmint org.
-#   Provider: GitHub Actions
-#   Repository: Fairmint/canton-dev-tools
-#   Workflow filename: publish.yml
-#   The npm CLI auto-detects the OIDC environment and exchanges the GitHub-issued id-token
-#   for a short-lived registry token, so no long-lived NPM_TOKEN secret is required for publish.
+# Publishes with npm OIDC trusted publishing. The trusted publisher configured at
+# https://www.npmjs.com/package/@fairmint/canton-dev-tools/access names this repository and
+# this workflow filename, so renaming either breaks publishing.
 #
-# Required to publish: id-token: write
-# Required to push the git tag back: contents: write
-#
-# Install may still use NODE_AUTH_TOKEN (NPM_TOKEN) to fetch private @fairmint/* peers.
-# Do NOT set NODE_AUTH_TOKEN / NPM_TOKEN on the Publish step — that breaks OIDC trusted publishing.
+# `id-token: write` is required to publish; `contents: write` to push the git tag.
+# Do NOT set NODE_AUTH_TOKEN / NPM_TOKEN on the Publish step: it breaks trusted publishing.
 
 jobs:
   publish:
@@ -50,9 +42,8 @@ jobs:
           package-manager-cache: false
 
       - name: Upgrade npm
-        # Trusted publishing requires npm CLI >= 11.5.1. Pin below npm 12 until
-        # npm@latest no longer fails OIDC publishes with a missing sigstore module
-        # on hosted runners (see npm/cli#8730).
+        # Trusted publishing requires npm CLI >= 11.5.1. Stay below npm 12: npm@latest fails
+        # OIDC publishes with a missing sigstore module on hosted runners (npm/cli#8730).
         run: npm install --global npm@11.18.0
 
       - name: Install dependencies
@@ -67,11 +58,8 @@ jobs:
         run: npm run check:package-artifacts
 
       # setup-node's registry-url writes `//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}`
-      # into the runner npmrc. Clear it before prepare-release AND publish:
-      # - prepare-release: a classic token that cannot read this public package makes
-      #   `npm view` 404, so the script would keep package.json's version and republish
-      #   a version that already exists (E403).
-      # - publish: an empty/expanded classic auth token skips OIDC Trusted Publisher exchange.
+      # into the runner npmrc. A token there, even an empty one, makes `npm publish` skip the OIDC
+      # exchange, and one that cannot read this package makes `npm view` return 404.
       - name: Clear classic npm auth for prepare-release and OIDC publish
         run: |
           npmrc="${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
@@ -82,9 +70,6 @@ jobs:
       - name: Prepare release
         run: npm run prepare-release
 
-      # Publishes via npm Trusted Publisher (OIDC); do not set NODE_AUTH_TOKEN here.
-      # Provenance is omitted: this repository may be private, and --provenance requires
-      # a public source repo. OIDC trusted publishing still works without provenance.
       - name: Publish to NPM
         run: npm publish
 

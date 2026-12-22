@@ -1,5 +1,3 @@
-/** Role-checked Ledger JSON API clients for either cn-quickstart LocalNet authentication mode. */
-
 import { CantonRuntime, LedgerJsonApiClient, ValidatorApiClient } from '@fairmint/canton-node-sdk';
 import { createSharedSecretJwt } from './testConfig';
 
@@ -35,7 +33,7 @@ function memoizeClient<T>(
   return created;
 }
 
-/** Resolve a participant-admin client without assuming LocalNet auth mode. */
+/** Resolve a participant-admin client in either LocalNet auth mode (shared-secret or OAuth2). */
 export async function getLocalnetParticipantAdminLedgerClient(): Promise<LedgerJsonApiClient> {
   return memoizeClient(
     () => participantAdminClientPromise,
@@ -105,10 +103,8 @@ async function resolveRoleCheckedClient(
 /**
  * Resolve a Validator API client for LocalNet party onboarding (`createParty`).
  *
- * Prefers OAuth2 (package LocalNet default). Shared-secret is tried second for
- * consumer CI that runs LocalNet without Keycloak; note that some validator
- * admin endpoints only accept OAuth tokens even when getValidatorUserInfo works
- * with a shared-secret JWT.
+ * Tries OAuth2, then shared-secret for LocalNet without Keycloak. Some validator admin
+ * endpoints accept only OAuth tokens even when getValidatorUserInfo accepts a shared-secret JWT.
  */
 export async function getLocalnetValidatorClient(): Promise<ValidatorApiClient> {
   return memoizeClient(
@@ -145,7 +141,7 @@ async function resolveValidatorClient(
 }
 
 function createOAuthAdminClient(): LedgerJsonApiClient {
-  // SDK LocalNet OAuth defaults for ParticipantAdmin (cn-quickstart app-provider).
+  // The SDK's LocalNet OAuth defaults resolve to a ParticipantAdmin user.
   return new LedgerJsonApiClient(
     new CantonRuntime({ network: 'localnet', provider: 'app-provider' })
   );

@@ -1,7 +1,3 @@
-/**
- * Shared LocalNet client configuration and async helpers for Canton integration tests.
- */
-
 import { createHmac } from 'node:crypto';
 import type { AuthConfig, ClientConfig } from '@fairmint/canton-node-sdk';
 
@@ -31,7 +27,7 @@ export function createSharedSecretJwt(options: SharedSecretJwtOptions = {}): str
   return `${unsignedToken}.${signature}`;
 }
 
-/** Stable id generator for test data (avoid collisions across runs). */
+/** Unique `<prefix>-<ms>-<random>` id, so runs do not collide. */
 export function generateTestId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -56,14 +52,14 @@ export function buildLocalnetClientConfig(): ClientConfig {
     Boolean(ledgerApiUrl) || Boolean(validatorApiUrl) || Boolean(scanApiUrl);
 
   if (!hasAuthOverride && !hasEndpointOverride) {
-    // SDK built-in LocalNet OAuth2 defaults (cn-quickstart option 2).
+    // The SDK supplies its LocalNet OAuth2 defaults.
     return {
       network,
       provider: 'app-provider',
     };
   }
 
-  // URL-only overrides keep package OAuth2 defaults (Keycloak password grant).
+  // Overriding only endpoint URLs keeps the LocalNet OAuth2 defaults.
   const resolvedAuthUrl =
     authUrl ??
     (!hasAuthOverride
@@ -111,7 +107,7 @@ function buildAuthConfig(apiType: string, options: { preferOAuth?: boolean } = {
   }
 
   if (options.preferOAuth) {
-    // cn-quickstart LocalNet OAuth2 (app-provider-unsafe password grant).
+    // Public cn-quickstart LocalNet credentials.
     return {
       grantType: 'password',
       clientId: 'app-provider-unsafe',
@@ -133,9 +129,9 @@ export async function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Retry a function until it succeeds or times out.
+ * Retry a function until it succeeds or times out (default 30s, polling every 1s).
  *
- * @throws The last error if all retries fail.
+ * @throws On timeout, with the last error's message appended.
  */
 export async function retry<T>(
   fn: () => Promise<T>,

@@ -1,9 +1,4 @@
-/**
- * CI backwards compatibility checker using `dpm upgrade-check`.
- *
- * Compares the current build against committed backups. Package discovery uses
- * `multi-package.yaml` (Test packages excluded by default).
- */
+/** Runs `dpm upgrade-check` on the current build against the committed DAR backups. */
 
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -19,9 +14,7 @@ export interface CheckUpgradeCompatibilityOptions {
   skipLineageUpgradeCheck?: ReadonlySet<string>;
 }
 
-/**
- * Empty by default: any backwards-incompatible change must be expressed as a major version bump.
- */
+/** Empty by default: a backwards-incompatible change must be a major version bump. */
 const DEFAULT_SKIP_LINEAGE_UPGRADE_CHECK = new Set<string>([]);
 
 function parsePackageName(name: string): { baseName: string; majorVersion: number | null } {
@@ -53,9 +46,8 @@ function getBackedUpPackages(rootDir: string): Map<string, BackupRecord[]> {
     if (!parseStrictSemver(version)) {
       throw new Error(`Invalid semver in dars.lock key: ${lockKey}`);
     }
-    // Keep lock entries even when the DAR is missing on disk. Dropping them would
-    // hide broken baselines and treat the package as a first release (skipping
-    // upgrade-check). Missing files fail later via verifyBackupAgainstLock.
+    // Keep entries whose DAR is missing on disk: dropping them would treat the package as a
+    // first release and skip upgrade-check. verifyBackupAgainstLock fails on them later.
     const darPath = resolveContainedPath(darsDir, lockKey, 'dars.lock key');
 
     if (!byPackageName.has(packageName)) {

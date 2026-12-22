@@ -1,6 +1,4 @@
 /**
- * Prepare a generated multi-package build tree from source packages.
- *
  * Copies each package from `multi-package.yaml` into `generated/build/<name>/`,
  * rewrites sibling package references, and writes a build-time multi-package.yaml.
  */
@@ -25,7 +23,7 @@ interface DamlYaml {
   codegen?: { js?: { 'output-directory'?: string } };
 }
 
-/** Fixed relative build destination; kept in sync with packages.ts buildDir. */
+/** Keep in sync with the default `buildRoot` in packages.ts. */
 const BUILD_ROOT_RELATIVE = 'generated/build';
 
 function readYamlFile<T>(file: string): T {
@@ -74,7 +72,7 @@ function rewriteDependency(
   const resolved = path.resolve(currentSourcePath, dependency);
   const normalizedResolved = resolved.replace(/\\/g, '/');
 
-  // Prefer longer source dirs so OpenCapTable wins over OpenCap prefixes.
+  // Longest first, so a nested source dir wins over its parent.
   const sourceDirs = [...packageNames.keys()].sort((left, right) => right.length - left.length);
   for (const sourceDir of sourceDirs) {
     const packageName = packageNames.get(sourceDir);
@@ -93,7 +91,6 @@ function rewriteDependency(
     return rest ? `../../../libs/${rest}` : '../../../libs';
   }
 
-  // Leave unresolved relative paths alone (caller may still fail later at build time).
   void normalizedResolved;
   return dependency;
 }
@@ -111,8 +108,7 @@ export function assertPathInsideRoot(rootDir: string, candidate: string, label: 
 export function prepareBuild(options: PrepareBuildOptions): string[] {
   const rootDir = path.resolve(options.rootDir);
   const sourceManifest = path.join(rootDir, 'multi-package.yaml');
-  // Symlink-aware: reject a `generated` (or nested) symlink that escapes the repo
-  // before recursive rmSync/mkdirSync.
+  // Reject a symlink that leaves the repo before the recursive rmSync below.
   const buildRoot = resolveContainedPath(rootDir, BUILD_ROOT_RELATIVE, 'build root');
   assertPathInsideRoot(rootDir, buildRoot, 'build root');
 

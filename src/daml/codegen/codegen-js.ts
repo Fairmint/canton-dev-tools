@@ -1,14 +1,9 @@
 /**
- * Generic DAML → JS codegen orchestration (Phase 1).
+ * Runs `dpm codegen-js` for packages with codegen.js, then update-generated-package →
+ * create-package-index → fix-splice-refs on the generated JS trees.
  *
- * Runs `dpm codegen-js` for packages with codegen.js, then:
- * update-generated-package → create-package-index → fix-splice-refs
- * on generated JS trees.
- *
- * Phase 2 (config-driven, separate CLI):
- * - bundle-dependencies
- * - create-root-index
- * - fix-splice-refs --target <merged-lib>
+ * Bundling is separate: bundle-dependencies → create-root-index →
+ * fix-splice-refs --target <merged-lib>.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -126,7 +121,7 @@ export function runCodegenJs(options: CodegenJsOptions): CodegenJsResult {
       console.log(`Skipping fix-splice-refs for ${pkg.name} (no lib yet)`);
       continue;
     }
-    // Generated trees are pre-bundle: namespace fix only (__bundled__ rewrite is a no-op).
+    // Only fixes namespaces: these trees have no __bundled__ directory yet.
     fixSpliceRefs({
       targetDir: pkg.absoluteGeneratedLibDir,
       rewriteFairmintScopedImports: true,
