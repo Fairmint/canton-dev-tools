@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
+  backupDar,
   checkDarVersionPolicy,
   checkUpgradeCompatibility,
   normalizeExtraPolicyWatchPaths,
@@ -273,6 +274,72 @@ describe('checkDarVersionPolicy --package', (): void => {
     expect(() =>
       checkDarVersionPolicy({ rootDir, base: 'HEAD', packageKey: 'PermissionedAssets-v01' })
     ).toThrow(/invalid version/);
+  });
+});
+
+describe('dar version policy minor bump', (): void => {
+  const name = 'PermissionedAssets-v01';
+  let rootDir = '';
+
+  function buildAndBackUp(version: string): void {
+    writePackage(rootDir, name, name, version);
+    const distDir = join(rootDir, 'generated', 'build', name, '.daml', 'dist');
+    mkdirSync(distDir, { recursive: true });
+    writeFileSync(join(distDir, `${name}-${version}.dar`), `dar-${version}`);
+    backupDar({ rootDir, packageArg: name, version, baseRef: 'main' });
+  }
+
+  function commit(message: string): void {
+    git(rootDir, ['add', '.']);
+    git(rootDir, ['commit', '-m', message]);
+  }
+
+  beforeEach((): void => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    rootDir = mkdtempSync(join(tmpdir(), 'canton-dev-tools-policy-minor-'));
+    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - ${name}\n`);
+    mkdirSync(join(rootDir, 'dars'), { recursive: true });
+    saveDarsLock(rootDir, { version: 1, packages: {} });
+    writePackage(rootDir, name, name, '0.0.1');
+    git(rootDir, ['init']);
+    git(rootDir, ['config', 'user.email', 'test@example.com']);
+    git(rootDir, ['config', 'user.name', 'Test']);
+    commit('init');
+    git(rootDir, ['branch', '-M', 'main']);
+  });
+
+  afterEach((): void => {
+    jest.restoreAllMocks();
+    rmSync(rootDir, { recursive: true, force: true });
+  });
+
+  it('accepts a minor bump past a backed-up version that was never deployed', (): void => {
+    for (const version of ['0.0.1', '0.0.2']) {
+      buildAndBackUp(version);
+      commit(version);
+      git(rootDir, ['tag', '-a', `dar-deploy/devnet/${name}/v${version}`, '-m', version]);
+    }
+    buildAndBackUp('0.0.3');
+    commit('0.0.3, not deployed');
+
+    git(rootDir, ['checkout', '-b', 'minor']);
+    buildAndBackUp('0.1.0');
+    commit('0.1.0');
+
+    expect(() => checkDarVersionPolicy({ rootDir, base: 'main' })).not.toThrow();
+    expect(() => checkDarVersionPolicy({ rootDir, base: 'main', all: true })).not.toThrow();
+    git(rootDir, ['update-ref', 'refs/remotes/origin/main', 'main']);
+    expect(() =>
+      checkDarVersionPolicy({ rootDir, deployment: 'devnet', packageKey: name })
+    ).not.toThrow();
+    expect(Object.keys(loadDarsLock(rootDir).packages)).toContain(`${name}/0.0.3/${name}.dar`);
+    expect((): void => buildAndBackUp('0.2.0')).toThrow(/Expected 0\.0\.3 or 0\.1\.0/);
+  });
+
+  it('accepts 0.1.0 as the first version of a package', (): void => {
+    buildAndBackUp('0.1.0');
+    commit('0.1.0');
+    expect(() => checkDarVersionPolicy({ rootDir, base: 'HEAD~1' })).not.toThrow();
   });
 });
 
