@@ -67,7 +67,7 @@ export function nextPatch(version: string): string {
   return `${parsed.major}.${parsed.minor}.${parsed.patch + 1}`;
 }
 
-export function nextMinor(version: string): string {
+function nextMinor(version: string): string {
   const parsed = parseStrictSemver(version);
   if (!parsed || parsed.minor === Number.MAX_SAFE_INTEGER) {
     throw new Error(`Cannot increment invalid semantic version: ${version}`);
@@ -169,13 +169,12 @@ export function decideCandidateVersion(
     anchor?.source !== 'devnet-tag' &&
     Boolean(migrationCandidateVersion && parseStrictSemver(migrationCandidateVersion)) &&
     (!anchor || compareSemver(migrationCandidateVersion!, anchor.version) > 0);
-  const nextPatchOrFirst = anchor ? nextPatch(anchor.version) : '0.0.1';
-  const acceptedVersions = canReuseMigrationCandidate
+  const acceptedVersions: [string, ...string[]] = canReuseMigrationCandidate
     ? [migrationCandidateVersion!]
-    : [nextPatchOrFirst, anchor ? nextMinor(anchor.version) : '0.1.0'];
-  const expectedVersion = canReuseMigrationCandidate
-    ? migrationCandidateVersion!
-    : nextPatchOrFirst;
+    : anchor
+      ? [nextPatch(anchor.version), nextMinor(anchor.version)]
+      : ['0.0.1', '0.1.0'];
+  const expectedVersion = acceptedVersions[0];
   const accepted = acceptedVersions.join(' or ');
   const invalid = (message: string): CandidateDecision => ({
     valid: false,

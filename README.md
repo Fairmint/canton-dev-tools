@@ -152,9 +152,9 @@ npx canton-dev-tools prepare-release --changelog-repo Fairmint/canton-assets
 | `X.Y.Z`        | `X.Y.(Z+1)` or `X.(Y+1).0` |
 | never deployed | `0.0.1` or `0.1.0`         |
 
-The deployed version itself passes only with unchanged bytes. Backed-up versions that were never deployed stay in `dars.lock` and do not move the accepted versions.
+The deployed version itself passes only with unchanged bytes. Backed-up versions that were never deployed stay in `dars.lock`; after a DevNet tag they do not move the accepted versions.
 
-Without a DevNet tag, an undeployed version already on the base branch (backed up, above any legacy marker) is the only candidate accepted.
+One exception applies without a DevNet tag: if the base branch's `daml.yaml` already names a backed-up, never-deployed version (above any legacy marker), that version is the only candidate accepted. For example, once an untagged `0.0.1` is merged, `0.1.0` is refused.
 
 `backup-dar` / version-policy / upgrade-compat skip `Test` packages by default. Pass `--package` with the daml.yaml name, source dir, or a fuzzy alias (e.g. `permissionedAssets`).
 
