@@ -1,17 +1,3 @@
-/**
- * Prepare Release Script
- *
- * Selects the next version (floor-style) and prepends CHANGELOG.md.
- *
- * Version selection (ocp-canton-sdk / ui-style floor):
- * - If package.json version is ahead of npm latest (or npm returns 404) and is free,
- *   publish that version exactly.
- * - Otherwise patch-increment from the higher of npm latest / package.json, skipping
- *   versions that already exist on npm or as git tags.
- *
- * Rewrites package.json version in the CI workspace only — does not commit it back.
- */
-
 import { execFileSync, execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -27,9 +13,8 @@ interface ParsedVersion {
 export interface PrepareReleaseOptions {
   rootDir: string;
   /**
-   * GitHub `owner/repo` used in changelog previous-version links.
-   * Defaults to `--changelog-repo`, then package.json repository.url, then the
-   * Fairmint package name heuristic.
+   * GitHub `owner/repo` for changelog previous-version links.
+   * Defaults to the package.json `repository` field.
    */
   changelogRepo?: string;
 }
@@ -37,7 +22,6 @@ export interface PrepareReleaseOptions {
 /** Exact `x.y.z` with no leading zeros, exponents, or empty segments. */
 const STRICT_SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
-/** Release tags created by this workflow: `v` + exact semver. */
 const RELEASE_TAG_GLOB = 'v[0-9]*.[0-9]*.[0-9]*';
 
 type NpmLookupResult =
@@ -45,7 +29,6 @@ type NpmLookupResult =
   | { kind: 'not-found' }
   | { kind: 'error'; message: string };
 
-/** Check if a git tag exists */
 function tagExists(rootDir: string, tag: string): boolean {
   try {
     execFileSync('git', ['rev-parse', `refs/tags/${tag}`], {
@@ -58,7 +41,6 @@ function tagExists(rootDir: string, tag: string): boolean {
   }
 }
 
-/** Encode a scoped package name for the npm registry HTTP API. */
 function encodePackageNameForRegistry(packageName: string): string {
   return packageName.replace('/', '%2f');
 }
@@ -71,8 +53,8 @@ function getErrorMessage(error: unknown): string {
 /**
  * Read published versions from the public registry HTTP API.
  *
- * Prefer this over `npm view` when a classic auth token in npmrc can 404 public
- * packages the token cannot read (npm reports that as 404, not 403).
+ * `npm view` is only a fallback: with an npmrc token that cannot read the package, it reports
+ * 404 even when the package is public.
  */
 export function getNpmMetadataFromRegistry(packageName: string): NpmLookupResult {
   try {
@@ -113,7 +95,6 @@ function isNpmNotFoundMessage(message: string): boolean {
   return /\b404\b|E404|Not Found|not found/i.test(message);
 }
 
-/** Get published versions via `npm view` (fallback when registry HTTP fails transiently). */
 function getNpmMetadataFromNpmView(packageName: string): NpmLookupResult {
   try {
     const versionsRaw = execSync(`npm view "${packageName}" versions --json`, {
@@ -131,7 +112,6 @@ function getNpmMetadataFromNpmView(packageName: string): NpmLookupResult {
       }).trim();
       latest = latestRaw || null;
     } catch {
-      // Semver compare — lexicographic sort ranks "0.9.0" above "0.10.0".
       latest = pickLatestSemver(versions);
     }
 
@@ -146,12 +126,10 @@ function getNpmMetadataFromNpmView(packageName: string): NpmLookupResult {
 }
 
 /**
- * Establish published-version state, failing closed when unknown.
+ * Published versions from the registry; a registry 404 means the package is new.
+ * On any other registry error only a successful `npm view` counts.
  *
- * Registry HTTP 404 → treat as unpublished (new package).
- * Registry HTTP success → use that metadata.
- * Registry transient error → only accept a successful `npm view`; never treat
- * ambiguous failures as "no versions published".
+ * @throws If the published versions cannot be determined.
  */
 export function resolvePublishedNpmState(packageName: string): {
   latest: string | null;
@@ -183,7 +161,7 @@ export function resolvePublishedNpmState(packageName: string): {
   );
 }
 
-/** Parse version string into components (exact `x.y.z` only). */
+/** Parse an exact `x.y.z`; returns null for anything else. */
 export function parseVersion(version: string): ParsedVersion | null {
   const match = STRICT_SEMVER_PATTERN.exec(version);
   if (!match) {
@@ -196,7 +174,6 @@ export function parseVersion(version: string): ParsedVersion | null {
   };
 }
 
-/** Compare two parsed semantic versions. */
 export function compareVersions(left: ParsedVersion, right: ParsedVersion): number {
   if (left.major !== right.major) return left.major - right.major;
   if (left.minor !== right.minor) return left.minor - right.minor;
@@ -221,7 +198,6 @@ export function pickLatestSemver(versions: Iterable<string>): string | null {
   return bestRaw;
 }
 
-/** Find the next available version by incrementing patch until free on tags and npm */
 function findNextAvailableVersion(
   isVersionTaken: (version: string) => boolean,
   major: number,
@@ -242,9 +218,8 @@ function findNextAvailableVersion(
 /**
  * Select the version to publish.
  *
- * A manifest version newer than the latest NPM version (including first publish when npm is
- * missing) is an explicit release boundary, so publish it unchanged when it is available.
- * Once that version exists, normal patch increments resume from the highest baseline.
+ * A free package.json version ahead of npm latest (or of an unpublished package) is used
+ * unchanged. Otherwise the patch increments from the higher of the two, skipping taken versions.
  */
 export function selectReleaseVersion(
   manifestVersion: string,
@@ -280,7 +255,6 @@ export function parseChangelogRepo(
   const url = typeof repository === 'string' ? repository : repository.url;
   if (!url) return undefined;
 
-  // Capture owner/repo (dots allowed); strip only a trailing `.git` suffix.
   const match = url.match(/github\.com[/:]([^/]+\/[^/#?\s]+)/i);
   if (!match?.[1]) {
     return undefined;
@@ -296,7 +270,6 @@ export function resolveChangelogRepo(
   return parseChangelogRepo(packageJson.repository);
 }
 
-/** Describe the nearest prior `v<semver>` release tag, or null if none. */
 function describePreviousReleaseTag(rootDir: string): string | null {
   try {
     const lastTag = execFileSync(
@@ -331,8 +304,8 @@ function readCommitsSince(rootDir: string, lastTag: string | null): string {
 }
 
 /**
- * Prepare release by selecting version and generating changelog.
- * Safe for local testing (no git tag / push operations).
+ * Select the release version, write it to package.json and prepend CHANGELOG.md.
+ * Does not commit, tag or push. Returns the version.
  */
 export function prepareRelease(options: PrepareReleaseOptions): string {
   const rootDir = path.resolve(options.rootDir);

@@ -1,9 +1,7 @@
 /**
- * AccountConfig / ExtraArgs JSON helpers for Splice TestTokenV2 provider-less accounts.
- *
- * Provider-less accounts match `TSU.basicAccount p = Account (Some p) None ""`.
- * For those accounts, TestTokenV2 synthesizes AccountConfig in-choice and does not
- * require AccountConfig contract ids in the choice context.
+ * JSON helpers for Splice TestTokenV2 provider-less accounts
+ * (`TSU.basicAccount p = Account (Some p) None ""`). TestTokenV2 synthesizes their AccountConfig
+ * in-choice, so the choice context needs no AccountConfig contract ids.
  */
 
 import { ACCOUNT_CONFIGS_CONTEXT_KEY, MINT_ACCOUNT_ID, TOKEN_RULES_CONTEXT_KEY } from './ids';
@@ -76,9 +74,9 @@ export function providerLessAccountConfig(admin: string, owner: string): Cip56Ac
 /**
  * Encode ExtraArgs for provider-less flows.
  *
- * When `tokenRulesContractId` is set, embeds `testTokenV2/tokenRules` (required by
- * TestTokenV2 EventLog lookups during transfer / mint accept). Optional AccountConfig
- * contract ids go under `testTokenV2/accountConfigs` (unused for pure provider-less).
+ * `tokenRulesContractId` becomes `testTokenV2/tokenRules`, which TestTokenV2 requires for
+ * EventLog lookups on transfer and mint accept. AccountConfig contract ids go under
+ * `testTokenV2/accountConfigs`; pure provider-less flows do not need them.
  */
 export function encodeProviderLessExtraArgs(
   options: {

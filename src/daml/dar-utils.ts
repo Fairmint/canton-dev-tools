@@ -1,5 +1,3 @@
-/** Shared utilities for DAR file management. Used by upload scripts and backup scripts. */
-
 import { execFileSync } from 'node:child_process';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
@@ -33,7 +31,7 @@ export function darLockEntriesEqual(left: DarsLockEntry, right: DarsLockEntry): 
   );
 }
 
-/** Error thrown when DAR integrity verification fails. */
+/** Thrown when a DAR does not match its dars.lock hash. */
 export class DarIntegrityError extends Error {
   constructor(
     message: string,
@@ -46,7 +44,7 @@ export class DarIntegrityError extends Error {
   }
 }
 
-/** Get the path to the dars directory. */
+/** @throws If `dars/` is a symlink that leaves the repo root. */
 export function getDarsDir(rootDir: string): string {
   const root = path.resolve(rootDir);
   const darsDir = path.join(root, 'dars');
@@ -93,7 +91,7 @@ export function parseDarsLockContent(
   return lock;
 }
 
-/** Load the dars.lock file. */
+/** Load dars.lock; returns an empty lock when the file is missing. */
 export function loadDarsLock(rootDir: string): DarsLock {
   const lockPath = path.join(getDarsDir(rootDir), 'dars.lock');
 
@@ -114,7 +112,7 @@ export function loadDarsLock(rootDir: string): DarsLock {
 
 /**
  * Assert that a git ref resolves to a commit in `rootDir`.
- * Invalid/unavailable refs must fail hard — callers must not treat them as empty history.
+ * Callers must not treat an unavailable ref as empty history.
  */
 export function assertGitCommitRef(rootDir: string, ref: string): void {
   if (!ref) {
@@ -130,7 +128,7 @@ export function assertGitCommitRef(rootDir: string, ref: string): void {
   }
 }
 
-/** Save the dars.lock file. */
+/** Write dars.lock atomically, creating `dars/` when missing. */
 export function saveDarsLock(rootDir: string, lock: DarsLock): void {
   const lockPath = path.join(getDarsDir(rootDir), 'dars.lock');
   const lockDir = path.dirname(lockPath);
@@ -152,7 +150,7 @@ export function saveDarsLock(rootDir: string, lock: DarsLock): void {
   }
 }
 
-/** Compute SHA256 hash of a file. */
+/** Hex SHA-256 of a file. */
 export function computeSha256(filePath: string): string {
   const fileBuffer = fs.readFileSync(filePath);
   const hash = crypto.createHash('sha256');
@@ -160,7 +158,7 @@ export function computeSha256(filePath: string): string {
   return hash.digest('hex');
 }
 
-/** Get the lock key for a DAR file. Always uses forward slashes for consistency across platforms. */
+/** Lock key `<package>/<version>/<dar>.dar`, with forward slashes on every platform. */
 export function getDarLockKey(packageName: string, version: string, darName: string): string {
   for (const [label, value] of [
     ['packageName', packageName],
@@ -174,7 +172,7 @@ export function getDarLockKey(packageName: string, version: string, darName: str
   return `${packageName}/${version}/${darName}.dar`;
 }
 
-/** Find all DAR files in a directory recursively. */
+/** Find DAR files recursively. Throws on any symlink. */
 export function findDarFiles(darsDir: string): string[] {
   const files: string[] = [];
 
@@ -200,8 +198,9 @@ export function findDarFiles(darsDir: string): string[] {
 }
 
 /**
- * Check if a backed-up DAR exists and return its path. Returns null if no backed-up DAR exists or file is missing.
- * Throws DarIntegrityError if the file exists but hash doesn't match.
+ * Path of a backed-up DAR, or null when it is not in dars.lock or the file is missing.
+ *
+ * @throws DarIntegrityError If the file does not match its dars.lock hash.
  */
 export function getBackedUpDarPath(
   rootDir: string,
@@ -239,9 +238,9 @@ export function getBackedUpDarPath(
 }
 
 /**
- * Get the path to a freshly built DAR file (from .daml/dist/).
+ * Path of a freshly built DAR, or null when it does not exist.
  *
- * @param sourcePackageDir Repo-relative folder that contains the built DAR under `.daml/dist/`
+ * @param sourcePackageDir Repo-relative folder that contains `.daml/dist/`
  *   (typically `generated/build/<packageName>`).
  */
 export function getFreshDarPath(
@@ -261,8 +260,10 @@ export function getFreshDarPath(
 }
 
 /**
- * Require a backed-up DAR file to exist and be verified. This is the strict mode - it will NOT fall back to fresh
- * builds.
+ * Path of a verified backed-up DAR. Never falls back to a fresh build.
+ *
+ * @throws DarIntegrityError If the file does not match its dars.lock hash.
+ * @throws Error If the DAR is not backed up.
  */
 export function requireBackedUpDar(
   rootDir: string,

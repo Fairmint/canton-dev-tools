@@ -1,5 +1,3 @@
-/** Generic DAML → npm JS bindings helpers (Phase 1 + Phase 2). */
-
 export * from './generated-output-helpers';
 export * from './generated-package-index';
 export * from './create-package-index';

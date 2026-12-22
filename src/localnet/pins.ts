@@ -22,10 +22,10 @@ interface PackageJsonWithPins {
   };
 }
 
-/** Same path from `src/localnet` (ts-jest / tsx) and `dist/localnet` (published build). */
+/** The same relative path works from `src/localnet` and `dist/localnet`. */
 const PACKAGE_JSON_PATH = join(__dirname, '..', '..', 'package.json');
 
-/** Read the LocalNet pins from this package's `package.json#config`. */
+/** @throws If a pin is missing from `package.json#config`. */
 export function readLocalnetPins(packageJsonPath: string = PACKAGE_JSON_PATH): LocalnetPins {
   const { config } = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as PackageJsonWithPins;
   const quickstartRef = config?.localnet_quickstart_ref;

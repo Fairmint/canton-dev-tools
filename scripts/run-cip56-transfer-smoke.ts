@@ -1,11 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * CIP-56 / CIP-112 LocalNet transfer smoke entrypoint.
- *
- * Ensures the Splice TestTokenV2 fixture DAR is present, then runs the
- * integration skeleton against LocalNet Ledger JSON API (localhost:3975).
- * Fails closed when Docker / LocalNet is not reachable so CI surfaces a clear error.
+ * Fetches the Splice TestTokenV2 fixture DAR if needed, then runs the CIP-56 / CIP-112 transfer
+ * integration test. Fails when the LocalNet Ledger JSON API is not reachable.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -19,7 +16,7 @@ async function ledgerReachable(): Promise<boolean> {
     const response = await fetch(`${LEDGER_URL.replace(/\/$/, '')}/v2/version`, {
       signal: AbortSignal.timeout(3_000),
     });
-    // Match LocalNet readiness: oauth2 Ledger returns 401 without a token.
+    // An oauth2 Ledger returns 401 without a token.
     return response.ok || response.status === 401;
   } catch {
     return false;

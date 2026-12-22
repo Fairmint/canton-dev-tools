@@ -4,20 +4,18 @@ import type { PackageJson } from '../types';
 import { writeGeneratedPackageIndex } from './generated-package-index';
 
 export interface GeneratedPackageUpdateTarget {
-  /** Absolute path to the generated package directory (contains package.json). */
+  /** Generated package directory. Skipped when it has no package.json. */
   dir: string;
-  /** Published npm package name to write into the generated package.json. */
   publishedPackageName: string;
 }
 
 export interface UpdateGeneratedPackagesOptions {
-  /** Root package name (used only for logging / validation). */
+  /** Used only in log output. */
   rootPackageName: string;
-  /** Version to stamp onto every generated package.json. */
+  /** Version written to every generated package.json. */
   rootPackageVersion: string;
-  /** Optional peerDependencies copied onto each generated package. */
+  /** Replaces the peerDependencies of each generated package. */
   peerDependencies?: Record<string, string>;
-  /** Packages to update. */
   packages: readonly GeneratedPackageUpdateTarget[];
   /** When true (default), also write index.js / index.d.ts. */
   writeIndex?: boolean;
@@ -77,7 +75,7 @@ export interface UpdateGeneratedPackagesFromRootOptions {
   writeIndex?: boolean;
 }
 
-/** Convenience: read root package.json then update generated packages. */
+/** Update generated packages with the name, version and peers of the root package.json. */
 export function updateGeneratedPackagesFromRoot(
   options: UpdateGeneratedPackagesFromRootOptions
 ): string[] {

@@ -1,8 +1,4 @@
-/**
- * CLI entry for DAML package tooling subcommands.
- *
- * Invoked by `bin/canton-dev-tools` for non-LocalNet commands.
- */
+/** DAML package subcommands, invoked by `bin/canton-dev-tools`. */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';

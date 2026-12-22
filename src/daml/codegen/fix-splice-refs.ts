@@ -12,7 +12,6 @@ export interface FixSpliceRefsOptions {
   /**
    * When true (default), rewrite `@fairmint/*` and `daml.js/*` imports to relative
    * `__bundled__/<name>` paths when that directory exists under `targetDir`.
-   * No-op when `__bundled__` is absent (pre-bundle generated trees).
    */
   rewriteFairmintScopedImports?: boolean;
 }
@@ -123,9 +122,7 @@ function buildFairmintScopedRewriteRules(libRoot: string): GeneratedImportRewrit
 /**
  * Fix Splice / module-namespace references in generated JS bindings.
  *
- * Works for packages required via relative paths or `@fairmint/*` (npm-scope).
- * Optionally rewrites remaining `@fairmint/*` / `daml.js/*` imports onto `__bundled__`
- * siblings when present (assets merged-lib behavior).
+ * @returns Files with namespace fixes plus files with rewritten imports.
  */
 export function fixSpliceRefs(options: FixSpliceRefsOptions): number {
   const targetDir = path.resolve(options.targetDir);

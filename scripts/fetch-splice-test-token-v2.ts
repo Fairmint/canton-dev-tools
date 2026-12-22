@@ -2,9 +2,7 @@
 
 /**
  * Sparse-fetch Splice `splice-test-token-v2-1.0.0.dar` into fixtures/ (gitignored).
- *
- * Ref defaults to package.json config.localnet_splice_version.
- * Pattern mirrors Fairmint/daml scripts/sync-splice-dars.ts.
+ * The ref is `SPLICE_REF`, else package.json `config.localnet_splice_version`.
  */
 
 import { execFileSync } from 'node:child_process';

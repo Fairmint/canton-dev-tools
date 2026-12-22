@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 
-/**
- * Thin wrapper kept for `npm run prepare-release` in this package.
- * Prefer `canton-dev-tools prepare-release` from consumer repos.
- */
+/** `npm run prepare-release` for this package. Consumers use `canton-dev-tools prepare-release`. */
 
 import { prepareRelease } from '../src/prepare-release';
 

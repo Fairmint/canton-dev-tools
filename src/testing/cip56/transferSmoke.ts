@@ -1,10 +1,3 @@
-/**
- * LocalNet CIP-56 / CIP-112 transfer smoke orchestration (Splice TestTokenV2 only).
- *
- * Sequence: validate DAR → upload/vet → create parties → TokenRules → OfferMint →
- * Accept → TransferFactory_Transfer → Accept → assert holdings.
- */
-
 import { readFileSync } from 'node:fs';
 
 import {
@@ -246,8 +239,8 @@ export function collectErrorMessages(err: unknown, depth = 5): string {
 }
 
 /**
- * LocalNet Validator may return HTTP 429 while traffic balance is still below the
- * reserved amount (`0 < 200000`). That is transient until auto top-up lands.
+ * The LocalNet Validator returns HTTP 429 while its traffic balance is below the reserved
+ * amount, until auto top-up lands.
  */
 export function isTransientValidatorTrafficError(err: unknown): boolean {
   const text = collectErrorMessages(err);
@@ -273,13 +266,14 @@ async function createPartyAfterTrafficReady(params: {
 
   while (Date.now() < deadline) {
     attempt += 1;
-    // Fresh party prefix per attempt so a partial createUser cannot collide on retry.
+    // New name per attempt so a partial createUser cannot collide on retry.
     const partyName = attempt === 1 ? params.partyName : `${params.partyName}-r${attempt}`;
     try {
       return await createParty({
         ledgerClient: params.ledger,
         validatorClient: params.validator,
         partyName,
+        // Identity only: no amulet funding.
         amount: '0',
       });
     } catch (err) {
@@ -302,7 +296,8 @@ async function createPartyAfterTrafficReady(params: {
 }
 
 /**
- * Run the full Splice TestTokenV2 CIP-56 / CIP-112 LocalNet transfer smoke.
+ * Run the Splice TestTokenV2 CIP-56 / CIP-112 transfer smoke against LocalNet: upload and vet
+ * the DAR, create parties and TokenRules, mint to alice, transfer to bob, check both balances.
  *
  * @throws When the fixture DAR is missing/mismatched or LocalNet Ledger / Validator is unreachable.
  */
@@ -334,7 +329,6 @@ export async function runCip56TransferSmoke(
 
   const darFile = readFileSync(darPath);
 
-  // 2–3. validate + upload/vet
   await ledger.validateDar({ darFile });
   await ledger.uploadDar({ darFile, vetAllPackages: true });
 
@@ -353,8 +347,6 @@ export async function runCip56TransferSmoke(
     );
   }
 
-  // 4. parties (amount 0 — identity only, no amulet funding).
-  // Retry through transient Validator traffic-balance 429s after LocalNet bootstrap.
   const runId = generateTestId('cip56');
   const { partyId: adminPartyId } = await createPartyAfterTrafficReady({
     ledger,
@@ -375,7 +367,6 @@ export async function runCip56TransferSmoke(
   await grantActAsRights(ledger, [adminPartyId, alicePartyId, bobPartyId]);
   ledger.setPartyId(adminPartyId);
 
-  // 5. TokenRules
   const createTx = await ledger.submitAndWaitForTransaction({
     actAs: [adminPartyId],
     commands: [toCreateCommand(buildTokenRulesCreateCommand({ admin: adminPartyId }))],
@@ -389,7 +380,7 @@ export async function runCip56TransferSmoke(
   if (!synchronizerId) {
     throw new Error(`Could not resolve synchronizerId for TokenRules ${tokenRulesContractId}`);
   }
-  // Prefer the package-name template id for ACS filters (Ledger rejects raw package-id refs).
+  // ACS filters need the package-name template id; the Ledger rejects raw package-id refs.
   const tokenRulesTemplateId = TOKEN_RULES_TEMPLATE_ID;
 
   const tokenRulesDisclosure = await discloseTokenRules(ledger, {
@@ -402,7 +393,6 @@ export async function runCip56TransferSmoke(
     tokenRulesContractId,
   });
 
-  // 6. mint — OfferMint (admin) then Accept (alice)
   // offeredAt must be <= ledger time (assertDeadlineExceeded).
   const offeredAt = new Date(Date.now() - 60_000).toISOString();
   const offerMintTx = await ledger.submitAndWaitForTransaction({
@@ -463,7 +453,6 @@ export async function runCip56TransferSmoke(
     throw new Error('Alice has no unlocked holdings after mint Accept');
   }
 
-  // 7. transfer — TransferFactory_Transfer (alice) then Accept (bob)
   const requestedAt = new Date(Date.now() - 1_000).toISOString();
   const executeBefore = daysFromNowIso(7);
   const transferTx = await ledger.submitAndWaitForTransaction({
@@ -497,8 +486,7 @@ export async function runCip56TransferSmoke(
   }
   const transferInstructionContractId = transferParsed.transferInstructionCid;
 
-  // Disclose the pending offer + TokenRules. Also readAs alice so the instruction is
-  // visible on this participant even if bob's observer projection lags.
+  // Disclose the offer and read as alice, in case bob's observer projection lags.
   const pendingDisclosure = await buildDisclosedContract(ledger, {
     contractId: transferInstructionContractId,
     templateId: TOKEN_TRANSFER_OFFER_TEMPLATE_ID,
@@ -529,7 +517,6 @@ export async function runCip56TransferSmoke(
     );
   }
 
-  // 8. assert holdings
   const aliceAfter = await listUnlockedHoldings(ledger, {
     partyId: alicePartyId,
     adminPartyId,

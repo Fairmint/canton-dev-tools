@@ -1,5 +1,3 @@
-/** Template / interface ids for the Splice TestTokenV2 CIP-56 / CIP-112 path. */
-
 export const TOKEN_RULES_TEMPLATE_ID =
   '#splice-test-token-v2:Splice.Testing.Tokens.TestTokenV2:TokenRules';
 

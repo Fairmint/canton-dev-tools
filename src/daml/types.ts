@@ -1,6 +1,3 @@
-/** Shared types for DAML package tooling. */
-
-/** Extracts an error message from an unknown error value. */
 export function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
@@ -11,15 +8,13 @@ export function getErrorMessage(error: unknown): string {
   return String(error);
 }
 
-/** Valid network keys for deployment scripts. */
 export type ContractNetwork = 'mainnet' | 'devnet';
 
-/** Type guard for ContractNetwork. */
 export function isContractNetwork(value: string): value is ContractNetwork {
   return value === 'mainnet' || value === 'devnet';
 }
 
-/** Minimal package.json shape used by codegen / release helpers. */
+/** The package.json fields used by codegen and release helpers. */
 export interface PackageJson {
   name?: string;
   version?: string;

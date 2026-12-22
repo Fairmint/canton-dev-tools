@@ -1,24 +1,11 @@
 name: LocalNet Smoke
 
-# LocalNet lifecycle + CIP-56 transfer smoke. Intended to become a required PR check
-# once Docker image caching is finalized (TODO(ENG-1635)).
+# LocalNet lifecycle + CIP-56 transfer smoke.
+# TODO(ENG-1635): cache Docker images (pulls take ~10–15m), then make this a required PR check.
 #
-# Tradeoff vs nightly-only: first-run image pulls dominate wall time (~10–15m) and need
-# Docker/Compose + disk on the runner. We still run on pull_request so LocalNet regressions
-# block merges; keep workflow_dispatch for manual re-runs. No scheduled job — PR coverage is
-# the regression gate.
-#
-# Uses Splice TestTokenV2 (not a Fairmint token).
-#
-# Docker readiness notes:
-# - The ubuntu-latest runner usually has Docker available via the Actions service, but LocalNet
-#   also needs Compose v2, passwordless sudo for host aliases / dockerd bootstrap in constrained
-#   environments, and enough disk for Splice image pulls.
-# - First-run image pulls dominate wall time; prefer a warmed runner cache once the shared LocalNet
-#   image strategy is finalized (TODO(ENG-1635)).
-# - Port 3000 must be free (cn-quickstart nginx binds 127.0.0.1:3000).
-# - If nginx was created without a network after a failed start, remove it before retrying:
-#   `docker rm -f nginx`.
+# The runner needs Docker with Compose v2, passwordless sudo, disk for the Splice images, and a
+# free port 3000 (cn-quickstart nginx). If a failed start left nginx without a network, run
+# `docker rm -f nginx` before retrying.
 
 on:
   pull_request:
@@ -43,8 +30,7 @@ jobs:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
-      # No Java setup: `start` writes cn-quickstart's .env.local itself and never runs Gradle, so
-      # this job also checks that infra-only LocalNet needs no Gradle or Maven Central downloads.
+      # No Java setup on purpose: this job also checks that infra-only LocalNet never runs Gradle.
 
       - name: Install dependencies
         run: npm ci
@@ -54,8 +40,6 @@ jobs:
       - name: Fetch Splice TestTokenV2 fixture DAR
         run: npm run fixture:splice-test-token-v2:fetch
 
-      # TODO(ENG-1635): harden GH Actions Docker provisioning / image caching for LocalNet.
-      # This job is best-effort until the shared runner image and cache strategy are finalized.
       - name: Start LocalNet
         id: localnet-start
         run: |
@@ -93,8 +77,6 @@ jobs:
           docker logs splice 2>&1 | grep -F 'Picked up _JAVA_OPTIONS' | grep -F -- '-Xmx2560m' >/dev/null
           echo "LocalNet memory caps and JVM heap limits are active."
 
-      # Prefer a real step with clear failure when LocalNet / Docker is not ready.
-      # Do NOT invent a Fairmint token — uses fixtures/splice-test-token-v2 (CIP-112 capable).
       - name: CIP-56 / CIP-112 transfer smoke (Splice TestTokenV2)
         id: cip56-transfer
         run: |

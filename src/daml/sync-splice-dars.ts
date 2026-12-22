@@ -1,13 +1,7 @@
 /**
  * Sync pinned Splice DARs (and optionally Canton admin protos) into a consumer repo.
  *
- * Config resolution order:
- * 1. `--config` / `options.configPath`
- * 2. `CANTON_SPLICE_DARS_CONFIG`
- * 3. consumer `splice-dars.json` (optional per-repo override)
- * 4. packaged default at `config/default-splice-dars.json` (shared Fairmint pin)
- *
- * Env overrides: SPLICE_REPO, SPLICE_REF, CANTON_SPLICE_DARS_CONFIG.
+ * `SPLICE_REPO` and `SPLICE_REF` override the config values.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -54,7 +48,7 @@ interface AdminProtoSyncState {
 interface SyncState {
   spliceRef: string;
   dars: Record<string, string>;
-  /** Legacy boolean form is treated as stale and forces a re-sync. */
+  /** A boolean (older state files) forces a re-sync. */
   adminProtos?: boolean | AdminProtoSyncState;
 }
 
@@ -65,14 +59,14 @@ const DEFAULT_DARS_RELATIVE_DIR = 'libs/splice/daml/dars';
 const DEFAULT_ADMIN_PROTO_RELATIVE_DIR = 'libs/splice/canton/community/admin-api/src/main/protobuf';
 const SYNC_STATE_FILENAME = '.canton-splice-sync-state.json';
 
-/** Packaged shared pin shipped with `@fairmint/canton-dev-tools`. */
+/** Path of the config packaged with `@fairmint/canton-dev-tools`. */
 export function getDefaultSpliceDarsConfigPath(): string {
   return path.join(__dirname, '..', '..', 'config', 'default-splice-dars.json');
 }
 
 /**
- * Resolve which splice-dars config file to load.
- * Consumer `splice-dars.json` overrides the packaged default when present.
+ * Resolve which config file to load: `configPath`, `CANTON_SPLICE_DARS_CONFIG`, the consumer's
+ * `splice-dars.json`, then the packaged default.
  */
 export function resolveSyncSpliceDarsConfigPath(rootDir: string, configPath?: string): string {
   if (configPath) return path.resolve(configPath);
@@ -208,8 +202,7 @@ export function resolveContainedPath(root: string, relativePath: string, label: 
     throw new Error(`Unsafe ${label} escapes root: ${relativePath}`);
   }
 
-  // Compute the real containment root even when `root` does not exist yet by mapping
-  // through the nearest existing ancestor's realpath.
+  // `root` may not exist yet, so resolve it through its nearest existing ancestor.
   let ancestor = resolvedRoot;
   while (!fs.existsSync(ancestor)) {
     const parent = path.dirname(ancestor);
@@ -220,7 +213,7 @@ export function resolveContainedPath(root: string, relativePath: string, label: 
   const rootSuffix = path.relative(ancestor, resolvedRoot);
   const realRoot = rootSuffix ? path.join(realAncestor, rootSuffix) : realAncestor;
 
-  // Reject symlink components under the root that resolve outside realRoot.
+  // Reject symlinks under the root that resolve outside it.
   let current = resolvedRoot;
   for (const part of path.relative(resolvedRoot, resolved).split(path.sep)) {
     if (!part) continue;
@@ -348,7 +341,6 @@ function syncStateMatches(
 
   const enabled = config.syncAdminProtos !== false;
   const recorded = state.adminProtos;
-  // Legacy boolean state (or missing digest) forces a refresh.
   if (typeof recorded !== 'object' || recorded === null) return false;
   if (recorded.enabled !== enabled) return false;
   if (!enabled) return true;
@@ -470,7 +462,7 @@ function syncSpliceDarsFiles(rootDir: string, config: SyncSpliceDarsConfig): voi
     );
   }
 
-  // Validate source/package paths before any clone or filesystem mutation.
+  // Validate every path before cloning or changing files.
   assertSafeRelativePath(adminProtoSourceRelative, 'adminProtoSourceDir');
   assertSafeRelativePath(packageService, 'adminProtoPackageService');
 
@@ -528,8 +520,7 @@ function syncSpliceDarsFiles(rootDir: string, config: SyncSpliceDarsConfig): voi
           `Missing upstream Canton admin proto: ${adminProtoSourceRelative}/${packageService}`
         );
       }
-      // Replace destination so stale upstream deletions do not linger.
-      // adminProtoDir was containment-checked above before any delete.
+      // Delete first so files removed upstream do not linger. adminProtoDir is checked above.
       fs.rmSync(adminProtoDir, { recursive: true, force: true });
       fs.mkdirSync(adminProtoDir, { recursive: true });
       fs.cpSync(sourceAdminProtoDir, adminProtoDir, { recursive: true });

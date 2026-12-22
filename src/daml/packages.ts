@@ -1,9 +1,4 @@
-/**
- * Discover DAML packages from `multi-package.yaml` + each package's `daml.yaml`.
- *
- * Repo-local `packages.ts` / PACKAGE_DEFS shims are not required for the shared CLI.
- * Generated-package npm metadata (publish suffixes, index flags) stays consumer-local.
- */
+/** Discovers DAML packages from `multi-package.yaml` and each package's `daml.yaml`. */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,13 +12,13 @@ import {
 import { isContractNetwork, type ContractNetwork } from './types';
 
 export interface PackageConfig {
-  /** Stable CLI key derived from the source directory basename (lowercase). */
+  /** CLI key: the lowercase source directory basename. */
   key: string;
   /** DAML package name from daml.yaml (e.g. `PermissionedAssets-v01`). */
   name: string;
   /** DAR file name without extension (same as name). */
   darName: string;
-  /** Current version from daml.yaml. */
+  /** Version from daml.yaml. */
   version: string;
   /** Source directory relative to repo root. */
   sourceDir: string;
@@ -33,8 +28,8 @@ export interface PackageConfig {
 
 export interface DiscoverPackagesOptions {
   /**
-   * When false (default for policy/backup/compat tools), skip packages whose name or
-   * source directory basename is `Test` (case-insensitive).
+   * When false, skip packages whose name or source directory basename is `Test`
+   * (case-insensitive). Default true.
    */
   includeTest?: boolean;
   /** Relative build root used for `buildDir` (default `generated/build`). */
@@ -104,7 +99,7 @@ export function discoverPackages(
     if (!parseStrictSemver(metadata.version)) {
       throw new Error(`${damlYamlPath} has invalid version: ${metadata.version}`);
     }
-    // Ensure derived buildDir stays under buildRoot (name already path-safe).
+    // Reject a build directory that leaves buildRoot through a symlink.
     resolveContainedPath(resolvedBuildRoot, metadata.name, 'daml.yaml name');
 
     const duplicate = packages.find((pkg) => pkg.name === metadata.name);
@@ -132,7 +127,7 @@ export function discoverPackages(
   return packages;
 }
 
-/** Managed (non-Test) packages — used by backup / version-policy / upgrade-compat. */
+/** Discover packages, excluding `Test`. */
 export function discoverManagedPackages(
   rootDir: string,
   options: Omit<DiscoverPackagesOptions, 'includeTest'> = {}

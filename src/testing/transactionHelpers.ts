@@ -1,7 +1,3 @@
-/**
- * Helpers for inspecting `submitAndWaitForTransaction` results in Canton integration tests.
- */
-
 import {
   extractEventsFromTransaction,
   type LedgerJsonApiClient,
@@ -18,12 +14,12 @@ type ExercisedEventValue = Pick<
   'contractId' | 'templateId' | 'choice' | 'exerciseResult'
 >;
 
-/** Return all created-event payloads in document order. */
+/** Created events of a transaction, in document order. */
 export function listCreatedEvents(input: unknown): CreatedEventValue[] {
   return extractEventsFromTransaction(input).created;
 }
 
-/** Return all exercised-event payloads in document order. */
+/** Exercised events of a transaction, in document order. */
 export function listExercisedEvents(input: unknown): ExercisedEventValue[] {
   return extractEventsFromTransaction(input).exercised;
 }
@@ -73,7 +69,7 @@ export function findExerciseResult<T = unknown>(input: unknown, choiceName: stri
   );
 }
 
-/** Fetch the active createdEventBlob for a contract. */
+/** @throws If the ledger returns no createdEventBlob for the contract. */
 export async function fetchCreatedEventBlob(
   ledger: LedgerJsonApiClient,
   contractId: string,
@@ -140,14 +136,18 @@ function templateDescriptor(templateId: string): string {
   return templateId.split(':').slice(1).join(':') || templateId;
 }
 
-/** Build a disclosed contract for an exercise on a contract visible to another party. */
+/**
+ * Build a disclosed contract for an exercise on a contract visible to another party.
+ *
+ * @throws If the contract is not found or its template does not match `templateId`.
+ */
 export async function buildDisclosedContract(
   ledger: LedgerJsonApiClient,
   params: {
     contractId: string;
     templateId: string;
     synchronizerId: string;
-    /** Party that can see the contract in ACS (typically transferAgent). */
+    /** Party that can see the contract. */
     readAsParty: string;
   }
 ): Promise<LedgerDisclosedContract> {

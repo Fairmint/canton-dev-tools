@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Install Daml Package Manager (dpm) SDKs listed in daml.yaml files under the repo root.
-# Migrated from canton-assets / daml (identical). MIT-licensed in this package.
 set -euo pipefail
 
-# Prefer multi-package.yaml package entries (supports nested paths). Fall back to a
-# pruned filesystem scan that still reaches nested packages while skipping build/vendor trees.
+# Uses the multi-package.yaml entries, else scans the tree without build and vendor directories.
 collect_daml_yaml_files() {
   if [ -f multi-package.yaml ]; then
     local package_dir=""

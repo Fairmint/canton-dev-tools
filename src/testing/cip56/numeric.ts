@@ -1,8 +1,8 @@
 /**
  * Decimal-safe helpers for Daml Numeric / Decimal JSON strings.
  *
- * Ledger JSON rejects scientific notation (`1e-7`). Prefer these helpers over
- * `String(number)` / IEEE-754 float compares when talking to the Ledger.
+ * Ledger JSON rejects scientific notation (`1e-7`), so do not use `String(number)` or float
+ * comparison for Ledger amounts.
  */
 
 /** Instrument decimals for Splice TestTokenV2 holdings (DAML Decimal precision). */
@@ -65,8 +65,9 @@ export function formatDamlNumericFromBaseUnits(
 }
 
 /**
- * Normalize `string | number` into a Daml Numeric JSON string.
- * Numbers are converted via fixed-point base units (no `String(n)` / `1e-7`).
+ * Normalize an amount into a Daml Numeric JSON string.
+ *
+ * @throws If the amount is not exactly representable at `scale`.
  */
 export function formatDamlNumeric(
   amount: string | number,
@@ -83,8 +84,7 @@ export function formatDamlNumeric(
     throw new Error(`Invalid Daml Numeric amount: ${String(amount)}`);
   }
 
-  // toFixed never emits scientific notation, but it rounds. Reject inputs that are not
-  // exactly representable at `scale` so command builders cannot silently mint/transfer 0.
+  // toFixed rounds, so without this check a tiny amount would silently mint or transfer 0.
   const fixed = amount.toFixed(scale);
   if (Number(fixed) !== amount) {
     throw new Error(
