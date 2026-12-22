@@ -143,6 +143,19 @@ npx canton-dev-tools fix-splice-refs --target lib
 npx canton-dev-tools prepare-release --changelog-repo Fairmint/canton-assets
 ```
 
+#### DAR versions
+
+`backup-dar` and `check-dar-version-policy` accept these candidate versions in `daml.yaml`, where "deployed" is the latest DevNet deployment tag (or a legacy `dars.lock` network marker if there is none):
+
+| Deployed       | Accepted candidate         |
+| -------------- | -------------------------- |
+| `X.Y.Z`        | `X.Y.(Z+1)` or `X.(Y+1).0` |
+| never deployed | `0.0.1` or `0.1.0`         |
+
+The deployed version itself passes only with unchanged bytes. Backed-up versions that were never deployed stay in `dars.lock`; after a DevNet tag they do not move the accepted versions.
+
+Without a DevNet tag, a backed-up, never-deployed version that the base branch's `daml.yaml` already names (above any legacy marker) takes the place of the patch or `0.0.1`: keep that version, or take the minor. `check-upgrade-compat` compares with the highest older backup, so a minor bump must also upgrade an abandoned patch.
+
 `backup-dar` / version-policy / upgrade-compat skip `Test` packages by default. Pass `--package` with the daml.yaml name, source dir, or a fuzzy alias (e.g. `permissionedAssets`).
 
 ### `codegen-js` (Phase 1)

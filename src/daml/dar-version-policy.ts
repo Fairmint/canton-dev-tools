@@ -24,7 +24,9 @@ export interface DeploymentAnchor {
 export interface CandidateDecision {
   valid: boolean;
   kind: 'deployed' | 'candidate' | 'invalid';
+  /** The accepted version that matched; when none did, the first of `acceptedVersions`. */
   expectedVersion: string;
+  acceptedVersions: string[];
   message?: string;
 }
 
@@ -63,6 +65,14 @@ export function nextPatch(version: string): string {
     throw new Error(`Cannot increment invalid semantic version: ${version}`);
   }
   return `${parsed.major}.${parsed.minor}.${parsed.patch + 1}`;
+}
+
+function nextMinor(version: string): string {
+  const parsed = parseStrictSemver(version);
+  if (!parsed || parsed.minor === Number.MAX_SAFE_INTEGER) {
+    throw new Error(`Cannot increment invalid semantic version: ${version}`);
+  }
+  return `${parsed.major}.${parsed.minor + 1}.0`;
 }
 
 export function buildDeploymentTag(
@@ -155,50 +165,59 @@ export function decideCandidateVersion(
   currentBytesMatchDeployed: boolean,
   migrationCandidateVersion?: string
 ): CandidateDecision {
-  const defaultExpectedVersion = anchor ? nextPatch(anchor.version) : '0.0.1';
   const canReuseMigrationCandidate =
     anchor?.source !== 'devnet-tag' &&
     Boolean(migrationCandidateVersion && parseStrictSemver(migrationCandidateVersion)) &&
     (!anchor || compareSemver(migrationCandidateVersion!, anchor.version) > 0);
-  const expectedVersion = canReuseMigrationCandidate
+  const minorCandidate = anchor ? nextMinor(anchor.version) : '0.1.0';
+  const firstCandidate = canReuseMigrationCandidate
     ? migrationCandidateVersion!
-    : defaultExpectedVersion;
+    : anchor
+      ? nextPatch(anchor.version)
+      : '0.0.1';
+  const acceptedVersions: [string, ...string[]] =
+    compareSemver(minorCandidate, firstCandidate) > 0
+      ? [firstCandidate, minorCandidate]
+      : [firstCandidate];
+  const expectedVersion = acceptedVersions[0];
+  const accepted = acceptedVersions.join(' or ');
+  const invalid = (message: string): CandidateDecision => ({
+    valid: false,
+    kind: 'invalid',
+    expectedVersion,
+    acceptedVersions,
+    message,
+  });
 
   if (!parseStrictSemver(currentVersion)) {
+    return invalid(`Current version is not strict semver: ${currentVersion}`);
+  }
+
+  if (anchor && currentVersion === anchor.version && currentBytesMatchDeployed) {
     return {
-      valid: false,
-      kind: 'invalid',
-      expectedVersion,
-      message: `Current version is not strict semver: ${currentVersion}`,
+      valid: true,
+      kind: 'deployed',
+      expectedVersion: anchor.version,
+      acceptedVersions: [anchor.version],
     };
   }
 
+  if (acceptedVersions.includes(currentVersion)) {
+    return { valid: true, kind: 'candidate', expectedVersion: currentVersion, acceptedVersions };
+  }
+
   if (!anchor) {
-    return currentVersion === expectedVersion
-      ? { valid: true, kind: 'candidate', expectedVersion }
-      : {
-          valid: false,
-          kind: 'invalid',
-          expectedVersion,
-          message: `No deployment evidence exists; expected candidate version ${expectedVersion}, got ${currentVersion}`,
-        };
+    return invalid(
+      `No deployment evidence exists; expected candidate version ${accepted}, got ${currentVersion}`
+    );
   }
-
-  if (currentVersion === anchor.version && currentBytesMatchDeployed) {
-    return { valid: true, kind: 'deployed', expectedVersion: anchor.version };
+  if (currentVersion === anchor.version) {
+    return invalid(`${currentVersion} is deployed and its bytes changed; use ${accepted}`);
   }
-
-  return currentVersion === expectedVersion
-    ? { valid: true, kind: 'candidate', expectedVersion }
-    : {
-        valid: false,
-        kind: 'invalid',
-        expectedVersion,
-        message:
-          currentVersion === anchor.version
-            ? `${currentVersion} is deployed and its bytes changed; use ${expectedVersion}`
-            : `Expected ${expectedVersion}, exactly one patch above deployed ${anchor.version}; got ${currentVersion}`,
-      };
+  const reason = canReuseMigrationCandidate
+    ? `the undeployed candidate on the base branch or the next minor above deployed ${anchor.version}`
+    : `the next patch or minor above deployed ${anchor.version}`;
+  return invalid(`Expected ${accepted}, ${reason}; got ${currentVersion}`);
 }
 
 export function assertMainnetNotAhead(packageName: string, tagNames: string[]): void {
