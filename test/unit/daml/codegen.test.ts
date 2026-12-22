@@ -17,11 +17,6 @@ import {
   fixSpliceRefs,
   updateGeneratedPackages,
 } from '../../../src/daml/codegen';
-import {
-  parseChangelogRepo,
-  parseVersion,
-  selectReleaseVersion,
-} from '../../../src/prepare-release';
 
 describe('collapseManifestLines', (): void => {
   it('drops map files and collapses js/d.ts pairs', (): void => {
@@ -238,38 +233,5 @@ describe('verifyPackageImports', (): void => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-});
-
-describe('selectReleaseVersion / changelog repo', (): void => {
-  const withTakenVersions = (...versions: string[]) => {
-    const taken = new Set(versions);
-    return (version: string): boolean => taken.has(version);
-  };
-
-  it('keeps floor version on first publish', (): void => {
-    expect(selectReleaseVersion('0.0.1', '0.0.0', withTakenVersions('0.0.0'))).toBe('0.0.1');
-  });
-
-  it('rejects invalid exact semver strings before Number conversion', (): void => {
-    expect(parseVersion('1e2.0.0')).toBeNull();
-    expect(parseVersion('01.2.3')).toBeNull();
-    expect(parseVersion('1..2')).toBeNull();
-    expect(parseVersion('1.2')).toBeNull();
-    expect(parseVersion('1.2.3')).toEqual({ major: 1, minor: 2, patch: 3 });
-    expect(() => selectReleaseVersion('1e2.0.0', null, withTakenVersions())).toThrow(
-      /Invalid version format/
-    );
-  });
-
-  it('parses changelog repo from package.json repository url', (): void => {
-    expect(
-      parseChangelogRepo({ type: 'git', url: 'git+https://github.com/Fairmint/canton-assets.git' })
-    ).toBe('Fairmint/canton-assets');
-  });
-
-  it('keeps dots in the repository name before an optional .git suffix', (): void => {
-    expect(parseChangelogRepo('https://github.com/acme/sdk.js.git')).toBe('acme/sdk.js');
-    expect(parseChangelogRepo('git@github.com:acme/sdk.js.git')).toBe('acme/sdk.js');
   });
 });

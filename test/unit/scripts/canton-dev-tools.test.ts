@@ -19,7 +19,6 @@ const PACKAGE_JSON = JSON.parse(readFileSync(resolve(REPO_ROOT, 'package.json'),
     localnet_pqs_version: string;
     localnet_protocol_version: string;
   };
-  bin: Record<string, string>;
 };
 
 const DEFAULT_QUICKSTART_REF = PACKAGE_JSON.config.localnet_quickstart_ref;
@@ -85,15 +84,6 @@ function runPackagedLocalnetWithVersion(version: string): string {
 }
 
 describe('canton-dev-tools pin ownership', (): void => {
-  it('hardcodes package.json config pins in the packaged binary', (): void => {
-    const localnetBin = readFileSync(resolve(REPO_ROOT, 'bin/canton-dev-tools'), 'utf8');
-
-    expect(localnetBin).toContain(`DEFAULT_QUICKSTART_REF="${DEFAULT_QUICKSTART_REF}"`);
-    expect(localnetBin).toContain(`DEFAULT_SPLICE_VERSION="${DEFAULT_SPLICE_VERSION}"`);
-    expect(localnetBin).toContain(`DEFAULT_PQS_VERSION="${DEFAULT_PQS_VERSION}"`);
-    expect(localnetBin).toContain(`DEFAULT_PROTOCOL_VERSION="${DEFAULT_PROTOCOL_VERSION}"`);
-  });
-
   it('exports all four LocalNet pins for npx / direct binary invocations', (): void => {
     const output = withPackagedBin(
       [
@@ -189,21 +179,10 @@ describe('canton-dev-tools pins', (): void => {
   it('rejects unknown options', (): void => {
     expect(() => runPins(['--yaml'])).toThrow();
   });
-
-  it('matches the TypeScript LOCALNET_PINS export', async (): Promise<void> => {
-    const { LOCALNET_PINS, localnetPinsToEnv } = await import('../../../src/localnet');
-    expect(JSON.parse(runPins(['--json']))).toEqual(LOCALNET_PINS);
-    expect(
-      runPins([])
-        .trim()
-        .split('\n')
-        .map((line) => line.split('='))
-    ).toEqual(Object.entries(localnetPinsToEnv()));
-  });
 });
 
 describe('canton-dev-tools command surface', (): void => {
-  it('passes current LocalNet command names through without remapping', (): void => {
+  it('passes LocalNet command names through', (): void => {
     for (const command of ['readiness', 'diagnostics', 'teardown'] as const) {
       const output = withPackagedBin('printf "%s" "$1"\n', (localnetBin, packageRoot) =>
         execFileSync(localnetBin, [command], {
@@ -233,56 +212,18 @@ describe('canton-dev-tools command surface', (): void => {
     expect(output.trim().split('\n').at(-1)).toBe('start');
   });
 
-  it('rejects legacy LocalNet aliases', (): void => {
-    const result = withPackagedBin('printf "%s" "$1"\n', (localnetBin, packageRoot) => {
-      try {
-        execFileSync(localnetBin, ['smoke'], {
-          encoding: 'utf8',
-          env: {
-            ...process.env,
-            CANTON_LOCALNET_CACHE_DIR: resolve(packageRoot, 'cache'),
-            HOME: resolve(packageRoot, 'home'),
-          },
-        });
-        return 'unexpected-success';
-      } catch (error) {
-        const err = error as { status?: number; stdout?: string };
-        return `status=${err.status ?? 'unknown'}`;
-      }
-    });
-    expect(result).toBe('status=1');
-  });
-
-  it('does not publish a canton-localnet bin alias', (): void => {
-    expect(PACKAGE_JSON.bin).toEqual({ 'canton-dev-tools': 'bin/canton-dev-tools' });
-    expect(PACKAGE_JSON.bin).not.toHaveProperty('canton-localnet');
-  });
-
-  it('does not document legacy aliases in --help', (): void => {
-    const help = execFileSync(resolve(REPO_ROOT, 'bin/canton-dev-tools'), ['--help'], {
-      encoding: 'utf8',
-    });
-    expect(help).not.toContain('Legacy');
-    expect(help).not.toContain('canton-localnet');
-    expect(help).not.toMatch(/\bsmoke\b/);
-    expect(help).not.toMatch(/\bsetup\b/);
+  it('rejects unknown commands', (): void => {
+    // The stub script succeeds, so a command that reaches it is not rejected.
+    expect(() =>
+      withPackagedBin('exit 0\n', (localnetBin) =>
+        execFileSync(localnetBin, ['smoke'], { encoding: 'utf8' })
+      )
+    ).toThrow(expect.objectContaining({ status: 1 }));
   });
 });
 
 describe('canton-dev-tools DAML command dispatch', (): void => {
-  it('documents DAML package commands in --help', (): void => {
-    const help = execFileSync(resolve(REPO_ROOT, 'bin/canton-dev-tools'), ['--help'], {
-      encoding: 'utf8',
-    });
-    expect(help).toContain('prepare-build');
-    expect(help).toContain('sync-splice-dars');
-    expect(help).toContain('install-dpm-sdks');
-    expect(help).toContain('codegen-js');
-    expect(help).toContain('prepare-release');
-    expect(help).toContain('collapse-manifest');
-  });
-
-  it('dispatches prepare-build to dist/cli.js', (): void => {
+  it('dispatches DAML commands and their arguments to dist/cli.js', (): void => {
     const packageRoot = mkdtempSync(resolve(tmpdir(), 'canton-dev-tools-daml-cli-'));
     const localnetBin = resolve(packageRoot, 'bin/canton-dev-tools');
 

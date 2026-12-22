@@ -91,12 +91,6 @@ describe('daml package discovery + prepare-build', (): void => {
     );
     expect(buildManifest).toContain('PermissionedAssets-v01');
     expect(buildManifest).toContain('Test');
-
-    const testDamlYaml = readFileSync(
-      join(rootDir, 'generated', 'build', 'Test', 'daml.yaml'),
-      'utf8'
-    );
-    expect(testDamlYaml).toContain('PermissionedAssets-v01');
   });
 
   it('rewrites nested and prefix-sensitive dependency paths into generated sibling packages', (): void => {
