@@ -169,11 +169,16 @@ export function decideCandidateVersion(
     anchor?.source !== 'devnet-tag' &&
     Boolean(migrationCandidateVersion && parseStrictSemver(migrationCandidateVersion)) &&
     (!anchor || compareSemver(migrationCandidateVersion!, anchor.version) > 0);
-  const acceptedVersions: [string, ...string[]] = canReuseMigrationCandidate
-    ? [migrationCandidateVersion!]
+  const minorCandidate = anchor ? nextMinor(anchor.version) : '0.1.0';
+  const firstCandidate = canReuseMigrationCandidate
+    ? migrationCandidateVersion!
     : anchor
-      ? [nextPatch(anchor.version), nextMinor(anchor.version)]
-      : ['0.0.1', '0.1.0'];
+      ? nextPatch(anchor.version)
+      : '0.0.1';
+  const acceptedVersions: [string, ...string[]] =
+    compareSemver(minorCandidate, firstCandidate) > 0
+      ? [firstCandidate, minorCandidate]
+      : [firstCandidate];
   const expectedVersion = acceptedVersions[0];
   const accepted = acceptedVersions.join(' or ');
   const invalid = (message: string): CandidateDecision => ({
@@ -210,7 +215,7 @@ export function decideCandidateVersion(
     return invalid(`${currentVersion} is deployed and its bytes changed; use ${accepted}`);
   }
   const reason = canReuseMigrationCandidate
-    ? 'the undeployed candidate on the base branch'
+    ? `the undeployed candidate on the base branch or the next minor above deployed ${anchor.version}`
     : `the next patch or minor above deployed ${anchor.version}`;
   return invalid(`Expected ${accepted}, ${reason}; got ${currentVersion}`);
 }

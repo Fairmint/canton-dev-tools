@@ -93,7 +93,9 @@ describe('dar-version-policy', (): void => {
     for (const refused of ['0.0.2', '0.1.1', '0.2.0', '1.0.0']) {
       expect(decideCandidateVersion(refused, null, false).valid).toBe(false);
     }
-    expect(decideCandidateVersion('0.1.0', null, false, '0.0.1').valid).toBe(false);
+    expect(decideCandidateVersion('0.1.0', null, false, '0.0.1').kind).toBe('candidate');
+    expect(decideCandidateVersion('0.0.1', null, false, '0.1.0').valid).toBe(false);
+    expect(decideCandidateVersion('0.2.0', null, false, '0.1.0').valid).toBe(false);
     expect(decideCandidateVersion('0.0.4', null, false).valid).toBe(false);
     expect(decideCandidateVersion('0.0.4', null, false, '0.0.4').kind).toBe('candidate');
     expect(decideCandidateVersion('0.0.5', null, false, '0.0.4').valid).toBe(false);
@@ -116,7 +118,10 @@ describe('dar-version-policy', (): void => {
     }
     expect(decideCandidateVersion('1.2.9', anchor, false).message).toContain('1.2.10 or 1.3.0');
     expect(decideCandidateVersion('0.1.0', legacyAnchor, false).kind).toBe('candidate');
-    expect(decideCandidateVersion('0.1.0', legacyAnchor, false, '0.0.4').valid).toBe(false);
+    expect(decideCandidateVersion('0.1.0', legacyAnchor, false, '0.0.4').kind).toBe('candidate');
+    expect(decideCandidateVersion('0.0.5', legacyAnchor, false, '0.0.4').message).toContain(
+      '0.0.4 or 0.1.0'
+    );
   });
 
   it('compares lock entries without depending on key order', (): void => {
