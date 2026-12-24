@@ -156,6 +156,8 @@ The deployed version itself passes only with unchanged bytes. Backed-up versions
 
 Without a DevNet tag, a backed-up, never-deployed version that the base branch's `daml.yaml` already names (above any legacy marker) takes the place of the patch or `0.0.1`: keep that version, or take the minor. `check-upgrade-compat` compares with the highest older backup, so a minor bump must also upgrade an abandoned patch.
 
+A package that is published but never deployed follows [its own rule](#packages-that-are-never-deployed).
+
 `backup-dar` / version-policy / upgrade-compat skip `Test` packages by default. Pass `--package` with the daml.yaml name, source dir, or a fuzzy alias (e.g. `permissionedAssets`).
 
 ### `codegen-js` (Phase 1)
@@ -346,6 +348,24 @@ with this precedence (first wins):
 
 Paths must be relative and contained (no `..` / absolute escapes). A change under any configured
 prefix selects **all** managed packages for the policy check.
+
+### Packages that are never deployed
+
+The DAR version policy reads from deployment tags which versions are final. A package that is
+published but never uploaded to a ledger, such as a Daml Script library, has no tag. Name it in
+`package.json`:
+
+```json
+{
+  "cantonDevTools": {
+    "neverDeployedPackages": ["MyTestLibrary-v01"]
+  }
+}
+```
+
+Every version of it that is backed up on the base branch is then final: its DAR may not change, and
+the next version is the next patch or minor. `--deployment` refuses the package, and so does the
+policy if the package has a deployment tag.
 
 ### `sync-splice-dars` config
 
