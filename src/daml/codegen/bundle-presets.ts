@@ -18,6 +18,7 @@ export const BUNDLE_PRESET_IDS = [
   'da-types',
   'da-set-types',
   'splice-token-v1',
+  'splice-token-v2',
   'splice-token-standard-utils',
 ] as const;
 
@@ -85,6 +86,18 @@ exports.${childName} = ${childName};
   });
 }
 
+/**
+ * Declare a module under a dotted name, as namespaces rather than as a typed constant: generated
+ * code uses the name for types too. A constant has none, so every nested record would be `any` for
+ * a consumer with `skipLibCheck`.
+ */
+function moduleAsNamespaceDts(names: readonly string[], modulePath: string): string {
+  return `import * as mod from '${modulePath}';
+export declare namespace ${names.slice(0, -1).join('.')} {
+  export import ${names.slice(-1).join('')} = mod;
+}`;
+}
+
 function copyModuleTreeOrWarn(sourceDir: string, destDir: string, label: string): boolean {
   if (!fs.existsSync(sourceDir)) {
     console.log(`⚠️  ${label} not found at ${sourceDir}`);
@@ -146,12 +159,14 @@ function packageNeedsFeaturedAppV2(ctx: BundleApplyContext): boolean {
   return false;
 }
 
-const TOKEN_V1_PACKAGES: Array<{
+interface TokenApiPackage {
   dirName: string;
   relModule: string;
   wrapperKey: string;
   wrapperName: string;
-}> = [
+}
+
+const TOKEN_V1_PACKAGES: TokenApiPackage[] = [
   {
     dirName: 'splice-api-token-burn-mint-v1-1.0.0',
     relModule: 'lib/Splice/Api/Token/BurnMintV1',
@@ -189,6 +204,116 @@ const TOKEN_V1_PACKAGES: Array<{
     wrapperName: 'splice-api-token-allocation-v1',
   },
 ];
+
+const TOKEN_V2_PACKAGES: TokenApiPackage[] = [
+  {
+    dirName: 'splice-api-token-holding-v2-1.0.0',
+    relModule: 'lib/Splice/Api/Token/HoldingV2',
+    wrapperKey: 'HoldingV2',
+    wrapperName: 'splice-api-token-holding-v2',
+  },
+  {
+    dirName: 'splice-api-token-transfer-instruction-v2-1.0.0',
+    relModule: 'lib/Splice/Api/Token/TransferInstructionV2',
+    wrapperKey: 'TransferInstructionV2',
+    wrapperName: 'splice-api-token-transfer-instruction-v2',
+  },
+  {
+    dirName: 'splice-api-token-transfer-events-v2-1.0.0',
+    relModule: 'lib/Splice/Api/Token/TransferEventsV2',
+    wrapperKey: 'TransferEventsV2',
+    wrapperName: 'splice-api-token-transfer-events-v2',
+  },
+  {
+    dirName: 'splice-api-token-allocation-v2-1.0.0',
+    relModule: 'lib/Splice/Api/Token/AllocationV2',
+    wrapperKey: 'AllocationV2',
+    wrapperName: 'splice-api-token-allocation-v2',
+  },
+  {
+    dirName: 'splice-api-token-allocation-instruction-v2-1.0.0',
+    relModule: 'lib/Splice/Api/Token/AllocationInstructionV2',
+    wrapperKey: 'AllocationInstructionV2',
+    wrapperName: 'splice-api-token-allocation-instruction-v2',
+  },
+  {
+    dirName: 'splice-api-token-allocation-request-v2-1.0.0',
+    relModule: 'lib/Splice/Api/Token/AllocationRequestV2',
+    wrapperKey: 'AllocationRequestV2',
+    wrapperName: 'splice-api-token-allocation-request-v2',
+  },
+];
+
+/**
+ * A preset that bundles Splice token interface packages, one module each. Any of `detectPackages`
+ * in the generated code selects it.
+ */
+function tokenApiPreset(
+  id: BundlePresetId,
+  packages: TokenApiPackage[],
+  detectPackages: TokenApiPackage[] = packages
+): BundlePresetDefinition {
+  return {
+    id,
+    importSpecs: () => detectPackages.flatMap((pkg) => importVariants(pkg.dirName)),
+    detectionTargets: (targetDir) => [
+      ...packages.map((pkg) => path.join(targetDir, pkg.relModule)),
+      ...packages.map((pkg) => path.join(targetDir, 'lib', '__bundled__', pkg.wrapperName)),
+    ],
+    apply: (ctx) => {
+      console.log(`📦 Bundling ${id} dependencies...`);
+      const copied: TokenApiPackage[] = [];
+      for (const pkg of packages) {
+        const sourceDir = path.join(packageDir(ctx.generatedJsDir, pkg.dirName), pkg.relModule);
+        const destDir = path.join(ctx.targetDir, pkg.relModule);
+        if (fs.existsSync(sourceDir)) {
+          copyDirectory(sourceDir, destDir);
+          console.log(`✅ Copied ${pkg.wrapperName}`);
+          copied.push(pkg);
+        } else {
+          console.log(`⚠️  ${pkg.wrapperName} not found at ${sourceDir}`);
+        }
+      }
+
+      if (copied.length === 0) {
+        console.log(`⚠️  No ${id} source packages found`);
+        return false;
+      }
+
+      if (copied.length < packages.length) {
+        console.log(
+          `⚠️  Partial ${id} bundle: ${copied.length}/${packages.length} packages copied`
+        );
+      }
+
+      // Wrap only the copied packages; rewriteRules filters the same way.
+      for (const pkg of copied) {
+        const relPath = `../../Splice/Api/Token/${pkg.wrapperKey}`;
+        ensureWrapper(
+          ctx.targetDir,
+          pkg.wrapperName,
+          `"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+var mod = require('${relPath}');
+Object.assign(exports, mod);
+exports.Splice = { Api: { Token: { ${pkg.wrapperKey}: mod } } };
+`,
+          `export * from '${relPath}';
+${moduleAsNamespaceDts(['Splice', 'Api', 'Token', pkg.wrapperKey], relPath)}
+`
+        );
+      }
+      return true;
+    },
+    rewriteRules: (targetDir) =>
+      packages
+        .filter((pkg) => fs.existsSync(path.join(targetDir, pkg.relModule)))
+        .map((pkg) => ({
+          importPaths: importVariants(pkg.dirName),
+          resolveTarget: () => path.join(targetDir, 'lib/__bundled__', pkg.wrapperName),
+        })),
+  };
+}
 
 export const BUNDLE_PRESETS: Record<BundlePresetId, BundlePresetDefinition> = {
   'da-internal-template': {
@@ -250,8 +375,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var Template = require('../../DA/Internal/Template');
 exports.DA = { Internal: { Template: Template } };
 `,
-        `import * as Template from '../../DA/Internal/Template';
-export declare const DA: { Internal: { Template: typeof Template } };
+        `${moduleAsNamespaceDts(['DA', 'Internal', 'Template'], '../../DA/Internal/Template')}
 `
       );
       console.log('✅ Created bundled DA.Internal.Template structure');
@@ -324,8 +448,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var FeaturedAppRightV1 = require('../../Splice/Api/FeaturedAppRightV1');
 exports.Splice = { Api: { FeaturedAppRightV1: FeaturedAppRightV1 } };
 `,
-        `import * as FeaturedAppRightV1 from '../../Splice/Api/FeaturedAppRightV1';
-export declare const Splice: { Api: { FeaturedAppRightV1: typeof FeaturedAppRightV1 } };
+        `${moduleAsNamespaceDts(['Splice', 'Api', 'FeaturedAppRightV1'], '../../Splice/Api/FeaturedAppRightV1')}
 `
       );
       console.log('✅ Created bundled splice-api-featured-app-v1 structure');
@@ -368,8 +491,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var FeaturedAppRightV2 = require('../../Splice/Api/FeaturedAppRightV2');
 exports.Splice = { Api: { FeaturedAppRightV2: FeaturedAppRightV2 } };
 `,
-        `import * as FeaturedAppRightV2 from '../../Splice/Api/FeaturedAppRightV2';
-export declare const Splice: { Api: { FeaturedAppRightV2: typeof FeaturedAppRightV2 } };
+        `${moduleAsNamespaceDts(['Splice', 'Api', 'FeaturedAppRightV2'], '../../Splice/Api/FeaturedAppRightV2')}
 `
       );
       console.log('✅ Copied splice-api-featured-app-v2 FeaturedAppRightV2 modules');
@@ -441,8 +563,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var Types = require('../../DA/Time/Types');
 exports.DA = { Time: { Types: Types } };
 `,
-        `import * as Types from '../../DA/Time/Types';
-export declare const DA: { Time: { Types: typeof Types } };
+        `${moduleAsNamespaceDts(['DA', 'Time', 'Types'], '../../DA/Time/Types')}
 `
       );
       console.log('✅ Copied DA Time Types modules');
@@ -481,8 +602,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var Types = require('../../DA/Types');
 exports.DA = { Types: Types };
 `,
-        `import * as Types from '../../DA/Types';
-export declare const DA: { Types: typeof Types };
+        `${moduleAsNamespaceDts(['DA', 'Types'], '../../DA/Types')}
 `
       );
       console.log('✅ Copied DA Types modules');
@@ -523,8 +643,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var Types = require('../../DA/Set/Types');
 exports.DA = { Set: { Types: Types } };
 `,
-        `import * as Types from '../../DA/Set/Types';
-export declare const DA: { Set: { Types: typeof Types } };
+        `${moduleAsNamespaceDts(['DA', 'Set', 'Types'], '../../DA/Set/Types')}
 `
       );
       console.log('✅ Copied DA Set Types modules');
@@ -539,74 +658,13 @@ export declare const DA: { Set: { Types: typeof Types } };
     ],
   },
 
-  'splice-token-v1': {
-    id: 'splice-token-v1',
-    importSpecs: () => TOKEN_V1_PACKAGES.flatMap((pkg) => importVariants(pkg.dirName)),
-    detectionTargets: (targetDir) => [
-      path.join(targetDir, 'lib', 'Splice', 'Api', 'Token', 'BurnMintV1'),
-      path.join(targetDir, 'lib', 'Splice', 'Api', 'Token', 'MetadataV1'),
-      path.join(targetDir, 'lib', 'Splice', 'Api', 'Token', 'HoldingV1'),
-      path.join(targetDir, 'lib', 'Splice', 'Api', 'Token', 'AllocationInstructionV1'),
-      path.join(targetDir, 'lib', 'Splice', 'Api', 'Token', 'TransferInstructionV1'),
-      path.join(targetDir, 'lib', 'Splice', 'Api', 'Token', 'AllocationV1'),
-      ...TOKEN_V1_PACKAGES.map((pkg) =>
-        path.join(targetDir, 'lib', '__bundled__', pkg.wrapperName)
-      ),
-    ],
-    apply: (ctx) => {
-      console.log('📦 Bundling Splice API Token dependencies...');
-      const copied: typeof TOKEN_V1_PACKAGES = [];
-      for (const pkg of TOKEN_V1_PACKAGES) {
-        const sourceDir = path.join(packageDir(ctx.generatedJsDir, pkg.dirName), pkg.relModule);
-        const destDir = path.join(ctx.targetDir, pkg.relModule);
-        if (fs.existsSync(sourceDir)) {
-          copyDirectory(sourceDir, destDir);
-          console.log(`✅ Copied ${pkg.wrapperName}`);
-          copied.push(pkg);
-        } else {
-          console.log(`⚠️  ${pkg.wrapperName} not found at ${sourceDir}`);
-        }
-      }
+  // The V2 modules import V1 ones, so a package that names only V2 needs these too.
+  'splice-token-v1': tokenApiPreset('splice-token-v1', TOKEN_V1_PACKAGES, [
+    ...TOKEN_V1_PACKAGES,
+    ...TOKEN_V2_PACKAGES,
+  ]),
 
-      if (copied.length === 0) {
-        console.log('⚠️  No splice-api-token-v1 source packages found');
-        return false;
-      }
-
-      if (copied.length < TOKEN_V1_PACKAGES.length) {
-        console.log(
-          `⚠️  Partial splice-token-v1 bundle: ${copied.length}/${TOKEN_V1_PACKAGES.length} packages copied`
-        );
-      }
-
-      // Wrap only the copied packages; rewriteRules filters the same way.
-      for (const pkg of copied) {
-        const relPath = `../../Splice/Api/Token/${pkg.wrapperKey}`;
-        ensureWrapper(
-          ctx.targetDir,
-          pkg.wrapperName,
-          `"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-var mod = require('${relPath}');
-Object.assign(exports, mod);
-exports.Splice = { Api: { Token: { ${pkg.wrapperKey}: mod } } };
-`,
-          `export * from '${relPath}';
-import * as mod from '${relPath}';
-export declare const Splice: { Api: { Token: { ${pkg.wrapperKey}: typeof mod } } };
-`
-        );
-      }
-      return true;
-    },
-    rewriteRules: (targetDir) =>
-      TOKEN_V1_PACKAGES.filter((pkg) => fs.existsSync(path.join(targetDir, pkg.relModule))).map(
-        (pkg) => ({
-          importPaths: importVariants(pkg.dirName),
-          resolveTarget: () => path.join(targetDir, 'lib/__bundled__', pkg.wrapperName),
-        })
-      ),
-  },
+  'splice-token-v2': tokenApiPreset('splice-token-v2', TOKEN_V2_PACKAGES),
 
   'splice-token-standard-utils': {
     id: 'splice-token-standard-utils',
@@ -641,8 +699,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var TokenStandard = require('../../Splice/TokenStandard');
 exports.Splice = { TokenStandard: TokenStandard };
 `,
-        `import * as TokenStandard from '../../Splice/TokenStandard';
-export declare const Splice: { TokenStandard: typeof TokenStandard };
+        `${moduleAsNamespaceDts(['Splice', 'TokenStandard'], '../../Splice/TokenStandard')}
 `
       );
       console.log('✅ Copied splice-token-standard-utils modules');
@@ -666,6 +723,7 @@ export const BUNDLE_PRESET_APPLY_ORDER: BundlePresetId[] = [
   'da-time-types',
   'da-types',
   'splice-token-v1',
+  'splice-token-v2',
   'splice-token-standard-utils',
   'da-set-types',
 ];

@@ -261,6 +261,15 @@ describe('bundleDependenciesForTarget', (): void => {
       ).toBe(true);
       expect(existsSync(join(pkgDir, 'lib/DA/Time/Types/module.js'))).toBe(true);
 
+      // A namespace, because generated code names types through it and a constant has none.
+      expect(
+        readFileSync(join(pkgDir, 'lib/__bundled__/daml-stdlib-DA-Time-Types/index.d.ts'), 'utf8')
+      ).toBe(`import * as mod from '../../DA/Time/Types';
+export declare namespace DA.Time {
+  export import Types = mod;
+}
+`);
+
       const demoJs = readFileSync(join(pkgDir, 'lib/Demo/module.js'), 'utf8');
       expect(demoJs).toContain('__bundled__/ghc-stdlib-DA-Internal-Template');
       expect(demoJs).toContain('__bundled__/daml-stdlib-DA-Time-Types');
@@ -429,6 +438,48 @@ exports.Demo = { holding: holding, burnMint: burnMint };
       expect(pkgJson.dependencies?.['daml.js/splice-api-token-burn-mint-v1-1.0.0']).toBe(
         'file:../splice-api-token-burn-mint-v1-1.0.0'
       );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('bundles the V1 modules a package needs through splice-token-v2', (): void => {
+    const root = scaffoldRepo();
+    try {
+      scaffoldDependencyTemplates(root);
+      const pkgDir = scaffoldGeneratedPackage(root);
+      const writeTokenModule = (dirName: string, moduleName: string, imports: string): void =>
+        writePair(
+          join(root, 'generated/js', dirName, 'lib/Splice/Api/Token', moduleName),
+          'module',
+          `"use strict";\n${imports}exports.loaded = true;\n`
+        );
+      writeTokenModule('splice-api-token-holding-v1-1.0.0', 'HoldingV1', '');
+      writeTokenModule(
+        'splice-api-token-holding-v2-1.0.0',
+        'HoldingV2',
+        "require('@fairmint/splice-api-token-holding-v1-1.0.0');\n"
+      );
+      writePair(
+        join(pkgDir, 'lib', 'Demo'),
+        'module',
+        `"use strict";\nrequire('@fairmint/splice-api-token-holding-v2-1.0.0');\n`
+      );
+
+      const applied = bundleDependenciesForTarget({
+        targetDir: pkgDir,
+        generatedJsDir: join(root, 'generated', 'js'),
+        pins: { amulet: '0.1.19', tokenStandardUtils: '2.0.0' },
+        presets: ['splice-token-v2', 'splice-token-v1'],
+      });
+
+      expect(applied).toEqual(['splice-token-v1', 'splice-token-v2']);
+      expect(readFileSync(join(pkgDir, 'lib/Demo/module.js'), 'utf8')).toContain(
+        '__bundled__/splice-api-token-holding-v2'
+      );
+      expect(
+        readFileSync(join(pkgDir, 'lib/Splice/Api/Token/HoldingV2/module.js'), 'utf8')
+      ).toContain('__bundled__/splice-api-token-holding-v1');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

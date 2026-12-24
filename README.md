@@ -194,6 +194,7 @@ Built-in presets (stdlib / Splice only):
 | `da-types`                    | `daml-prim-DA-Types`                                                   |
 | `da-set-types`                | `daml-stdlib-DA-Set-Types`                                             |
 | `splice-token-v1`             | token burn/mint, metadata, holding, allocation\*, transfer-instruction |
+| `splice-token-v2`             | V2 holding, allocation\*, transfer-instruction, transfer-events        |
 | `splice-token-standard-utils` | `splice-token-standard-utils-<pin>`                                    |
 
 Pins (optional): `pins.amulet` (default `0.1.19`), `pins.tokenStandardUtils` (default `2.0.0`).
