@@ -86,6 +86,18 @@ exports.${childName} = ${childName};
   });
 }
 
+/**
+ * Declare a module under a dotted name, as namespaces rather than as a typed constant: generated
+ * code uses the name for types too. A constant has none, so every nested record would be `any` for
+ * a consumer with `skipLibCheck`.
+ */
+function moduleAsNamespaceDts(names: readonly string[], modulePath: string): string {
+  return `import * as mod from '${modulePath}';
+export declare namespace ${names.slice(0, -1).join('.')} {
+  export import ${names.slice(-1).join('')} = mod;
+}`;
+}
+
 function copyModuleTreeOrWarn(sourceDir: string, destDir: string, label: string): boolean {
   if (!fs.existsSync(sourceDir)) {
     console.log(`⚠️  ${label} not found at ${sourceDir}`);
@@ -287,8 +299,7 @@ Object.assign(exports, mod);
 exports.Splice = { Api: { Token: { ${pkg.wrapperKey}: mod } } };
 `,
           `export * from '${relPath}';
-import * as mod from '${relPath}';
-export declare const Splice: { Api: { Token: { ${pkg.wrapperKey}: typeof mod } } };
+${moduleAsNamespaceDts(['Splice', 'Api', 'Token', pkg.wrapperKey], relPath)}
 `
         );
       }
@@ -364,8 +375,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var Template = require('../../DA/Internal/Template');
 exports.DA = { Internal: { Template: Template } };
 `,
-        `import * as Template from '../../DA/Internal/Template';
-export declare const DA: { Internal: { Template: typeof Template } };
+        `${moduleAsNamespaceDts(['DA', 'Internal', 'Template'], '../../DA/Internal/Template')}
 `
       );
       console.log('✅ Created bundled DA.Internal.Template structure');
@@ -438,8 +448,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var FeaturedAppRightV1 = require('../../Splice/Api/FeaturedAppRightV1');
 exports.Splice = { Api: { FeaturedAppRightV1: FeaturedAppRightV1 } };
 `,
-        `import * as FeaturedAppRightV1 from '../../Splice/Api/FeaturedAppRightV1';
-export declare const Splice: { Api: { FeaturedAppRightV1: typeof FeaturedAppRightV1 } };
+        `${moduleAsNamespaceDts(['Splice', 'Api', 'FeaturedAppRightV1'], '../../Splice/Api/FeaturedAppRightV1')}
 `
       );
       console.log('✅ Created bundled splice-api-featured-app-v1 structure');
@@ -482,8 +491,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var FeaturedAppRightV2 = require('../../Splice/Api/FeaturedAppRightV2');
 exports.Splice = { Api: { FeaturedAppRightV2: FeaturedAppRightV2 } };
 `,
-        `import * as FeaturedAppRightV2 from '../../Splice/Api/FeaturedAppRightV2';
-export declare const Splice: { Api: { FeaturedAppRightV2: typeof FeaturedAppRightV2 } };
+        `${moduleAsNamespaceDts(['Splice', 'Api', 'FeaturedAppRightV2'], '../../Splice/Api/FeaturedAppRightV2')}
 `
       );
       console.log('✅ Copied splice-api-featured-app-v2 FeaturedAppRightV2 modules');
@@ -555,8 +563,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var Types = require('../../DA/Time/Types');
 exports.DA = { Time: { Types: Types } };
 `,
-        `import * as Types from '../../DA/Time/Types';
-export declare const DA: { Time: { Types: typeof Types } };
+        `${moduleAsNamespaceDts(['DA', 'Time', 'Types'], '../../DA/Time/Types')}
 `
       );
       console.log('✅ Copied DA Time Types modules');
@@ -595,8 +602,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var Types = require('../../DA/Types');
 exports.DA = { Types: Types };
 `,
-        `import * as Types from '../../DA/Types';
-export declare const DA: { Types: typeof Types };
+        `${moduleAsNamespaceDts(['DA', 'Types'], '../../DA/Types')}
 `
       );
       console.log('✅ Copied DA Types modules');
@@ -637,8 +643,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var Types = require('../../DA/Set/Types');
 exports.DA = { Set: { Types: Types } };
 `,
-        `import * as Types from '../../DA/Set/Types';
-export declare const DA: { Set: { Types: typeof Types } };
+        `${moduleAsNamespaceDts(['DA', 'Set', 'Types'], '../../DA/Set/Types')}
 `
       );
       console.log('✅ Copied DA Set Types modules');
@@ -694,8 +699,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var TokenStandard = require('../../Splice/TokenStandard');
 exports.Splice = { TokenStandard: TokenStandard };
 `,
-        `import * as TokenStandard from '../../Splice/TokenStandard';
-export declare const Splice: { TokenStandard: typeof TokenStandard };
+        `${moduleAsNamespaceDts(['Splice', 'TokenStandard'], '../../Splice/TokenStandard')}
 `
       );
       console.log('✅ Copied splice-token-standard-utils modules');

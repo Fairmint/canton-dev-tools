@@ -261,6 +261,15 @@ describe('bundleDependenciesForTarget', (): void => {
       ).toBe(true);
       expect(existsSync(join(pkgDir, 'lib/DA/Time/Types/module.js'))).toBe(true);
 
+      // A namespace, because generated code names types through it and a constant has none.
+      expect(
+        readFileSync(join(pkgDir, 'lib/__bundled__/daml-stdlib-DA-Time-Types/index.d.ts'), 'utf8')
+      ).toBe(`import * as mod from '../../DA/Time/Types';
+export declare namespace DA.Time {
+  export import Types = mod;
+}
+`);
+
       const demoJs = readFileSync(join(pkgDir, 'lib/Demo/module.js'), 'utf8');
       expect(demoJs).toContain('__bundled__/ghc-stdlib-DA-Internal-Template');
       expect(demoJs).toContain('__bundled__/daml-stdlib-DA-Time-Types');
