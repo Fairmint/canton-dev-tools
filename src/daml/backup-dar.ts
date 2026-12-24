@@ -22,12 +22,14 @@ import {
   assertMainnetNotAhead,
   decideCandidateVersion,
   findDeploymentAnchor,
+  findNeverDeployedAnchor,
   getLockEntry,
   last,
   listDeploymentTags,
   parseDeploymentTag,
   type DeploymentTag,
 } from './dar-version-policy';
+import { loadNeverDeployedPackages } from './never-deployed-packages';
 import {
   discoverManagedPackages,
   findPackage,
@@ -150,7 +152,10 @@ export function backupDar(options: BackupDarOptions): void {
   const tagNames = tags.map(({ name }) => name);
   const packageTags = listDeploymentTags(tagNames, pkg.name);
   assertMainnetNotAhead(pkg.name, tagNames);
-  const anchor = findDeploymentAnchor(pkg.name, tagNames, baseLock);
+  const neverDeployed = loadNeverDeployedPackages(rootDir, packages).has(pkg.name);
+  const anchor = neverDeployed
+    ? findNeverDeployedAnchor(pkg.name, tagNames, baseLock)
+    : findDeploymentAnchor(pkg.name, tagNames, baseLock);
   const lockKey = `${pkg.name}/${options.version}/${pkg.darName}.dar`;
   const destPath = safeDarPath(rootDir, lockKey);
   const sourceHash = computeSha256(sourcePath);
@@ -195,7 +200,10 @@ export function backupDar(options: BackupDarOptions): void {
     darLockEntriesEqual(existing, latestTaggedEntry)
   );
   const isMarkerDeployed = Boolean(
-    existing && baseCurrent?.networks.length && darLockEntriesEqual(existing, baseCurrent)
+    existing &&
+    baseCurrent &&
+    (neverDeployed || baseCurrent.networks.length > 0) &&
+    darLockEntriesEqual(existing, baseCurrent)
   );
   const bytesMatch = Boolean(
     existing &&

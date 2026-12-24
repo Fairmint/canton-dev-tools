@@ -18,7 +18,8 @@ export interface DeploymentTag {
 
 export interface DeploymentAnchor {
   version: string;
-  source: 'devnet-tag' | 'legacy-marker';
+  /** `base-backup`: the newest version on the base branch of a package that is never deployed. */
+  source: 'devnet-tag' | 'legacy-marker' | 'base-backup';
 }
 
 export interface CandidateDecision {
@@ -159,6 +160,25 @@ export function findDeploymentAnchor(
   return { version: latestVersion, source: 'legacy-marker' };
 }
 
+/**
+ * The anchor of a package that is never deployed: the newest version backed up on the base branch, which is final. Its
+ * next version is the next patch or minor, as after a deployment.
+ */
+export function findNeverDeployedAnchor(
+  packageName: string,
+  tagNames: string[],
+  baseLock: DarsLock
+): DeploymentAnchor | null {
+  if (listDeploymentTags(tagNames, packageName).length > 0) {
+    throw new Error(`${packageName} is configured as never deployed but has a deployment tag`);
+  }
+  const versions = Object.keys(baseLock.packages)
+    .filter((key) => key.startsWith(`${packageName}/`))
+    .map((key) => key.split('/')[1] ?? '');
+  const version = last(versions.sort(compareSemver));
+  return version === undefined ? null : { version, source: 'base-backup' };
+}
+
 export function decideCandidateVersion(
   currentVersion: string,
   anchor: DeploymentAnchor | null,
@@ -212,11 +232,12 @@ export function decideCandidateVersion(
     );
   }
   if (currentVersion === anchor.version) {
-    return invalid(`${currentVersion} is deployed and its bytes changed; use ${accepted}`);
+    const state = anchor.source === 'base-backup' ? 'final on the base branch' : 'deployed';
+    return invalid(`${currentVersion} is ${state} and its bytes changed; use ${accepted}`);
   }
   const reason = canReuseMigrationCandidate
     ? `the undeployed candidate on the base branch or the next minor above deployed ${anchor.version}`
-    : `the next patch or minor above deployed ${anchor.version}`;
+    : `the next patch or minor above ${anchor.source === 'base-backup' ? 'released' : 'deployed'} ${anchor.version}`;
   return invalid(`Expected ${accepted}, ${reason}; got ${currentVersion}`);
 }
 

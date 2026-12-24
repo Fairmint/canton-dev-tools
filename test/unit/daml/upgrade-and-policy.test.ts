@@ -305,6 +305,111 @@ describe('dar version policy minor bump', (): void => {
   });
 });
 
+describe('dar version policy for packages that are never deployed', (): void => {
+  const name = 'TestLibrary-v01';
+  let rootDir = '';
+
+  function configure(neverDeployedPackages: unknown): void {
+    writeFileSync(
+      join(rootDir, 'package.json'),
+      JSON.stringify({ cantonDevTools: { neverDeployedPackages } })
+    );
+  }
+
+  function buildAndBackUp(version: string, contents = `dar-${version}`): void {
+    writePackage(rootDir, name, name, version);
+    const distDir = join(rootDir, 'generated', 'build', name, '.daml', 'dist');
+    mkdirSync(distDir, { recursive: true });
+    writeFileSync(join(distDir, `${name}-${version}.dar`), contents);
+    backupDar({ rootDir, packageArg: name, version, baseRef: 'main' });
+  }
+
+  function commit(message: string): void {
+    git(rootDir, ['add', '.']);
+    git(rootDir, ['commit', '-m', message]);
+  }
+
+  const check = (): void => checkDarVersionPolicy({ rootDir, base: 'main', packageKey: name });
+
+  beforeEach((): void => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    rootDir = mkdtempSync(join(tmpdir(), 'canton-dev-tools-policy-never-'));
+    writeFileSync(join(rootDir, 'multi-package.yaml'), `packages:\n  - ${name}\n`);
+    mkdirSync(join(rootDir, 'dars'), { recursive: true });
+    saveDarsLock(rootDir, { version: 1, packages: {} });
+    writePackage(rootDir, name, name, '0.1.0');
+    configure([name]);
+    git(rootDir, ['init']);
+    git(rootDir, ['config', 'user.email', 'test@example.com']);
+    git(rootDir, ['config', 'user.name', 'Test']);
+    commit('init');
+    git(rootDir, ['branch', '-M', 'main']);
+    buildAndBackUp('0.1.0');
+    commit('0.1.0');
+    git(rootDir, ['checkout', '-b', 'next']);
+  });
+
+  afterEach((): void => {
+    jest.restoreAllMocks();
+    rmSync(rootDir, { recursive: true, force: true });
+  });
+
+  it.each(['0.1.1', '0.2.0'])('accepts %s after 0.1.0 on the base branch', (version): void => {
+    buildAndBackUp(version);
+    expect(check).not.toThrow();
+  });
+
+  it('lets a version that is not on the base branch change its bytes', (): void => {
+    buildAndBackUp('0.2.0');
+    buildAndBackUp('0.2.0', 'rebuilt');
+    expect(check).not.toThrow();
+  });
+
+  it('accepts an unchanged version and refuses a skipped one', (): void => {
+    expect(() => buildAndBackUp('0.1.0')).not.toThrow();
+    expect(check).not.toThrow();
+    expect(() => buildAndBackUp('0.3.0')).toThrow(/next patch or minor above released 0\.1\.0/);
+  });
+
+  it('refuses to change a version that is on the base branch', (): void => {
+    expect(() => buildAndBackUp('0.1.0', 'changed')).toThrow(/0\.1\.0 is final on the base branch/);
+
+    // The same change made without backup-dar, first in place and then under a new version.
+    const key = `${name}/0.1.0/${name}.dar`;
+    const lock = loadDarsLock(rootDir);
+    const entry = lock.packages[key];
+    if (!entry) throw new Error('missing 0.1.0');
+    writeFileSync(join(rootDir, 'dars', key), 'changed');
+    lock.packages[key] = { ...entry, sha256: sha256('changed'), size: 'changed'.length };
+    saveDarsLock(rootDir, lock);
+    expect(check).toThrow(/0\.1\.0/);
+    buildAndBackUp('0.2.0');
+    expect(check).toThrow(/0\.1\.0/);
+  });
+
+  it('refuses the package in a deployment, and a package with a deployment tag', (): void => {
+    expect(() =>
+      checkDarVersionPolicy({ rootDir, deployment: 'devnet', packageKey: name })
+    ).toThrow(/configured as never deployed/);
+    git(rootDir, ['tag', '-a', `dar-deploy/devnet/${name}/v0.1.0`, '-m', '0.1.0']);
+    expect(check).toThrow(/has a deployment tag/);
+  });
+
+  it('refuses 0.2.0 when the package is not configured', (): void => {
+    configure([]);
+    expect(() => buildAndBackUp('0.2.0')).toThrow(
+      /expected candidate version 0\.1\.0, got 0\.2\.0/
+    );
+  });
+
+  it('refuses a config that is not a list of managed packages', (): void => {
+    configure(name);
+    expect(check).toThrow(/expected string\[\]/);
+    configure(['Unknown-v01']);
+    expect(check).toThrow(/unknown package: Unknown-v01/);
+  });
+});
+
 describe('dar version policy extra watch paths', (): void => {
   let rootDir = '';
 

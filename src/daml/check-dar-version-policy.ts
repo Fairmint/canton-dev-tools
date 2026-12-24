@@ -22,6 +22,7 @@ import {
   buildDeploymentTag,
   decideCandidateVersion,
   findDeploymentAnchor,
+  findNeverDeployedAnchor,
   getLockEntry,
   last,
   listDeploymentTags,
@@ -29,6 +30,7 @@ import {
   parseStrictSemver,
   type DeploymentNetwork,
 } from './dar-version-policy';
+import { loadNeverDeployedPackages } from './never-deployed-packages';
 import { discoverManagedPackages, requirePackage, type PackageConfig } from './packages';
 import {
   assertSafeRelativePath,
@@ -408,7 +410,8 @@ function validatePackage(
   currentLock: DarsLock,
   baseLock: DarsLock,
   baseRef: string,
-  tagNames: string[]
+  tagNames: string[],
+  neverDeployed: boolean
 ): void {
   assertMainnetNotAhead(pkg.name, tagNames);
   const packageTags = listDeploymentTags(tagNames, pkg.name);
@@ -457,7 +460,9 @@ function validatePackage(
     }
   }
 
-  const anchor = findDeploymentAnchor(pkg.name, tagNames, baseLock);
+  const anchor = neverDeployed
+    ? findNeverDeployedAnchor(pkg.name, tagNames, baseLock)
+    : findDeploymentAnchor(pkg.name, tagNames, baseLock);
   const {
     key: currentKey,
     entry: currentEntry,
@@ -467,6 +472,11 @@ function validatePackage(
   if (anchor?.source === 'devnet-tag') {
     const tagName = buildDeploymentTag('devnet', pkg.name, anchor.version);
     deployedHash = taggedEntry(rootDir, pkg, tagName, anchor.version).sha256;
+  } else if (anchor?.source === 'base-backup') {
+    deployedHash = getLockEntry(
+      baseLock,
+      getDarLockKey(pkg.name, anchor.version, pkg.darName)
+    )?.sha256;
   } else if (anchor) {
     deployedHash = baseMarkers.find(({ version }) => version === anchor.version)?.entry.sha256;
   }
@@ -585,14 +595,15 @@ export function checkDarVersionPolicy(options: CheckDarVersionPolicyOptions): vo
   const rootDir = path.resolve(options.rootDir);
   const allPackages = discoverManagedPackages(rootDir);
   const extraWatchPaths = resolveDarVersionPolicyWatchPaths(rootDir, options.extraPolicyPaths);
+  const neverDeployed = loadNeverDeployedPackages(rootDir, allPackages);
 
   if (options.deployment) {
     if (!options.packageKey) throw new Error('--deployment requires --package');
-    deploymentPreflight(
-      rootDir,
-      requirePackage(allPackages, options.packageKey),
-      options.deployment
-    );
+    const pkg = requirePackage(allPackages, options.packageKey);
+    if (neverDeployed.has(pkg.name)) {
+      throw new Error(`${pkg.name} is configured as never deployed`);
+    }
+    deploymentPreflight(rootDir, pkg, options.deployment);
     return;
   }
 
@@ -636,7 +647,17 @@ export function checkDarVersionPolicy(options: CheckDarVersionPolicyOptions): vo
     return;
   }
 
-  for (const pkg of packages) validatePackage(rootDir, pkg, currentLock, baseLock, base, tagNames);
+  for (const pkg of packages) {
+    validatePackage(
+      rootDir,
+      pkg,
+      currentLock,
+      baseLock,
+      base,
+      tagNames,
+      neverDeployed.has(pkg.name)
+    );
+  }
 }
 
 /** Parse `--extra-policy-paths` (CSV and/or repeatable). `undefined` when the flag is absent. */
